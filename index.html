@@ -237,6 +237,23 @@ body.dragging::after{content:"Drop your spreadsheet to import customers";positio
 .owed.zero{background:#e3f5ea;color:#1c7a47}
 .tg.tech{background:#e8effc;color:#1b4fae}
 .tg.owe{background:#fde8e8;color:#b42318}
+/* Visit notes for the team + customer search */
+.vn{grid-column:1/-1;border-top:1px dashed var(--rule);margin-top:3px;padding-top:5px}
+.vnbtn{border:0;background:none;padding:2px 0;font:600 12.5px var(--f-body);color:var(--ink-2);cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;text-align:left;white-space:nowrap}
+.vnbtn svg{flex:none}
+.vnbtn svg{transition:transform .15s}.vnbtn[aria-expanded="true"] svg{transform:rotate(90deg)}
+.vnbtn .n{background:#fff4d6;color:#8a5a00;border-radius:999px;padding:1px 7px;font-size:11.5px;font-weight:700}
+.vnbtn .pv{font-weight:500;color:var(--ink-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vnbody{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.vnote{background:#fffaf0;border:1px solid #f1e3c2;border-radius:7px;padding:7px 9px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.vnote .m{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ink-3);margin-top:3px;white-space:normal}
+.vnadd{display:flex;flex-direction:column;gap:6px}.vnadd textarea{min-height:56px;font-size:13px}
+.vnadd .btns{margin:0}
+.qscope{flex:none;border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:6px 10px;font:600 12px var(--f-body);color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.qscope[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#custQ{font:14px var(--f-body);color:var(--ink);border:1px solid #cdd5dd;border-radius:7px;padding:8px 10px;background:#fff;width:100%}
+#custQ:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}
+#results .cust .a::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dot,#1b4fae);margin-right:7px;vertical-align:1px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stat{background:var(--wash);border-radius:8px;padding:10px 12px}
 .stat .k{font-size:12px;font-weight:600;color:var(--ink-3)}
@@ -286,7 +303,7 @@ body.dragging::after{content:"Drop your spreadsheet to import customers";positio
   #tools{top:calc(70px + env(safe-area-inset-top))}
   #modeBar{bottom:calc(150px + env(safe-area-inset-bottom))}
   #toast{top:calc(64px + env(safe-area-inset-top))}
-  input[type=text],input[type=date],input[type=password],input[type=email],input[type=search],input:not([type]),select,textarea,#q{font-size:16px}
+  input[type=text],input[type=date],input[type=password],input[type=email],input[type=search],input:not([type]),select,textarea,#q,#custQ{font-size:16px}
 }
 /* Opened from the home screen: no browser bar, so the map runs under the status bar */
 @media (display-mode:standalone){
@@ -342,6 +359,7 @@ body.dragging::after{content:"Drop your spreadsheet to import customers";positio
   <div id="searchBox" class="card" role="search">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     <input id="q" type="search" placeholder="Search a place or address, e.g. Horn Rapids Golf" aria-label="Search places and addresses" autocomplete="off">
+    <button id="qScope" class="qscope" type="button" aria-pressed="false" title="Search only your saved customers (by name, address, phone or notes)">My customers</button>
   </div>
   <ul id="results" class="card" hidden></ul>
 </div>
@@ -350,6 +368,7 @@ body.dragging::after{content:"Drop your spreadsheet to import customers";positio
   <section class="dv" id="vList">
     <header>
       <h2>Your properties <small id="count"></small></h2>
+      <input id="custQ" type="search" placeholder="Search your customers: name, address, phone…" aria-label="Search your customers" autocomplete="off">
       <div class="chips" id="cityChips" role="group" aria-label="Customers by city"></div>
       <div class="chips" id="filters" role="group" aria-label="Filter by status"></div>
       <div class="chips" id="moreFilters" role="group" aria-label="More filters">
@@ -602,6 +621,14 @@ function readTech(){const s=$("#cTech");if(!s)return "";if(s.value==="__new")ret
 const cleanMoney=v=>{const n=parseFloat(String(v??"").replace(/[^0-9.]/g,""));return isFinite(n)&&n>0?String(Math.round(n*100)/100):"";};
 const money2=v=>"$"+(+v||0).toLocaleString(undefined,{minimumFractionDigits:(+v)%1?2:0,maximumFractionDigits:2});
 const vid=()=>"V-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// Notes on a visit for whoever services the house next: visit.tips=[{id,text,by,at}]; synced with the customer record
+const openVN=new Set();
+const CHEV=`<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>`;
+function visitNotesHtml(v){const t=v.tips||[],open=openVN.has(v.id),last=t[t.length-1];
+  return `<div class="vn"><button class="vnbtn" type="button" data-act="notes" aria-expanded="${open}">${CHEV}${t.length?`Notes for the team <span class="n">${t.length}</span>${open?"":`<span class="pv">${esc(last.text)}</span>`}`:"Add a note for the team"}</button>
+    <div class="vnbody"${open?"":" hidden"}>${t.map(n=>`<div class="vnote" data-nid="${esc(n.id)}">${esc(n.text)}<span class="m"><span>${esc(n.by||"Someone")} · ${esc(n.at?fmtDay(parseDay(n.at.slice(0,10))):"")}</span><button class="lnk" type="button" data-act="rmnote" style="color:var(--ink-3);font-weight:500">Remove</button></span></div>`).join("")}
+    <div class="vnadd"><textarea data-vn placeholder="e.g. Side gate sticks, lift it. Treat the shed next time. Owner prefers a text before arriving."></textarea>
+    <div class="btns"><button class="btn sec2" type="button" data-act="addnote">Save note</button></div></div></div></div>`;}
 const owedOf=c=>(c.visits||[]).filter(v=>!v.paid&&+v.price>0).reduce((s,v)=>s+(+v.price),0);
 function addVisit(pid,v){const c=customers[pid];c.visits=[v,...(c.visits||[])].sort((a,b)=>b.date.localeCompare(a.date));if(!c.last||v.date>c.last)c.last=v.date;
   if(c.appt&&v.date>=isoDay(parseDay(c.appt)-7*DAY))c.appt="";}
@@ -954,6 +981,7 @@ function renderCard(p,geom){
         <span class="amt">${+v.price>0?esc(money2(v.price))+` <button type="button" class="paybtn ${v.paid?"paid":"unpaid"}" data-act="pay">${v.paid?"Paid":"Unpaid"}</button>`:""}</span>
         ${v.products?`<span class="x"><b>Products:</b> ${esc(v.products)}</span>`:""}${v.notes?`<span class="x">${esc(v.notes)}</span>`:""}
         ${(v.photos||[]).length?`<span class="phs">${v.photos.map(ph=>`<a target="_blank" rel="noopener"><img data-ph="${esc(ph)}" alt="Visit photo" loading="lazy"></a>`).join("")}</span>`:""}
+        ${visitNotesHtml(v)}
         <span class="tools"><button class="lnk" type="button" data-act="receipt">${v.receipt?"Receipt sent · send again":"Send receipt"}</button>${c.phone?`<button class="lnk" type="button" data-act="review">${v.review?"Review asked":"Ask for review"}</button>`:""}<button class="lnk" type="button" data-act="photo">Add photos</button><input type="file" accept="image/*" multiple hidden data-file><button class="lnk" type="button" data-act="del" style="color:var(--ink-3)">Delete visit</button></span></li>`).join("")}</ul>`
         :`<p style="color:var(--ink-3);font-size:13px">No visits logged yet. Press <b>Log a visit</b> after each service to keep a full history here.</p>`}</div>`;
   }
@@ -983,9 +1011,16 @@ function renderCard(p,geom){
     logIt(v);if(files.length)addPhotos(p.pid,v.id,files);};
   const rb=$("#cRemind");if(rb)rb.onclick=()=>{Object.assign(customers[p.pid],read());persist();showRemind(p.pid);};
   loadThumbs($("#propBody"));
+  $("#propBody").querySelectorAll("[data-vn]").forEach(ta=>ta.onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();ta.closest(".vn").querySelector("[data-act=addnote]").click();}});
   $("#propBody").querySelectorAll(".visit [data-act]").forEach(b=>{const id=b.closest(".visit").dataset.id;
     b.onclick=()=>{const c2=customers[p.pid],v=(c2.visits||[]).find(x=>x.id===id);if(!v)return;
       if(b.dataset.act==="pay"){Object.assign(c2,read());v.paid=!v.paid;after(v.paid?"Marked paid":"Marked unpaid");return;}
+      if(b.dataset.act==="notes"){const open=!openVN.has(id);open?openVN.add(id):openVN.delete(id);const box=b.closest(".vn");box.querySelector(".vnbody").hidden=!open;b.setAttribute("aria-expanded",String(open));
+        const pv=b.querySelector(".pv");if(pv)pv.hidden=open;if(open){const ta=box.querySelector("[data-vn]");if(!(v.tips||[]).length)ta.focus();}return;}
+      if(b.dataset.act==="addnote"){const ta=b.closest(".vn").querySelector("[data-vn]"),text=ta.value.trim();if(!text){ta.focus();return;}
+        Object.assign(c2,read());v.tips=[...(v.tips||[]),{id:vid(),text,by:me||"",at:new Date().toISOString()}];openVN.add(id);after("Note saved"+(syncOn()?" for the team":""));return;}
+      if(b.dataset.act==="rmnote"){const nid=b.closest(".vnote").dataset.nid,old=(v.tips||[]).find(n=>n.id===nid);if(!old)return;Object.assign(c2,read());v.tips=v.tips.filter(n=>n.id!==nid);after("Note removed");
+        toast("Note removed",{label:"Undo",fn:()=>{const c3=customers[p.pid],v3=c3&&(c3.visits||[]).find(x=>x.id===id);if(!v3)return;v3.tips=[...(v3.tips||[]),old].sort((a,b)=>(a.at||"").localeCompare(b.at||""));persist();renderCard(p,geom);}});return;}
       if(b.dataset.act==="receipt"){Object.assign(c2,read());persist();showReceipt(p.pid,id);return;}
       if(b.dataset.act==="review"){Object.assign(c2,read());persist();askReview(p.pid,id);return;}
       if(b.dataset.act==="photo"){const fi=b.parentElement.querySelector("[data-file]");fi.onchange=()=>{const fs=[...fi.files];fi.value="";addPhotos(p.pid,id,fs);};fi.click();return;}
@@ -1030,6 +1065,17 @@ const MAIN_CITIES=["Richland","Kennewick","Pasco","West Richland"];
 function cityName(c){const info=c.info||{};if(info.custom&&!info.cityLine)return "Other";
   const n=titleCase(String(cityOf(info)).split(",")[0].replace(/\d{5}.*/,"").trim());return /^(W|West) Richland$/i.test(n)?"West Richland":(n||"Other");}
 const urgBy=c=>c.urgentBy?parseDay(c.urgentBy):9e15;
+// Search your own customers by name, address, city, phone, email, group, notes (every word must match)
+let custQ="";
+function custHay(c){const info=c.info||{},g=c.group&&groups[c.group];
+  return [c.name,info.address,info.cityLine,cityName(c),info.owner,c.email,c.notes,c.petNote,c.urgentNote,c.tech,c.acct,g&&g.name,g&&g.contact,info.parcel]
+    .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9@. ]/g," ");}
+function custMatch(c,q){const qd=String(q||"").replace(/\D/g,"");if(/^[\d\s()+.-]+$/.test(String(q||"").trim())&&qd.length>=3&&String(c.phone||"").replace(/\D/g,"").includes(qd))return true;const words=String(q||"").toLowerCase().replace(/[^a-z0-9@. ]/g," ").split(/\s+/).filter(Boolean);if(!words.length)return true;
+  const h=custHay(c),ph=String(c.phone||"").replace(/\D/g,"");
+  return words.every(w=>h.includes(w)||(/^\d{3,}$/.test(w)&&ph.includes(w)));}
+function findCustomers(q,max){return Object.entries(customers).filter(([,c])=>custMatch(c,q))
+  .sort((a,b)=>{const ql=q.toLowerCase(),na=(a[1].name||"").toLowerCase(),nb=(b[1].name||"").toLowerCase();return (nb.startsWith(ql)?1:0)-(na.startsWith(ql)?1:0)||na.localeCompare(nb);}).slice(0,max||50);}
+$("#custQ").addEventListener("input",e=>{custQ=e.target.value.trim();renderList();});
 function renderList(){
   const order={over:0,due:1,new:2,ok:3,done:4};
   const all=Object.entries(customers).map(([pid,c])=>({pid,c,st:statusOf(c),city:cityName(c)}));
@@ -1046,12 +1092,12 @@ function renderList(){
   $("#fType").innerHTML=optList(types,typeF,"All account types");$("#fPay").innerHTML=optList(pays,payF,"All payment types");
   const tn=teamNames().filter(n=>all.some(x=>x.c.tech===n));$("#fTech").innerHTML=`<option value="">Everyone's</option>`+tn.map(n=>`<option value="${esc(n)}"${n===techF?" selected":""}>${esc(n)}'s</option>`).join("")+`<option value="__none"${techF==="__none"?" selected":""}>Not assigned</option>`;$("#fTech").hidden=!tn.length;if(!tn.length)techF="";
   const fp=$("#fPet");fp.setAttribute("aria-pressed",String(petF));fp.innerHTML=PAW+` Has pets${pets?` <span class="n">${pets}</span>`:""}`;
-  $("#moreFilters").hidden=!all.length;$("#filters").hidden=!all.length;
-  const items=all.filter(x=>(filter==="all"||(filter==="urgent"?x.c.urgent:x.st.key===filter))&&(!cityF||x.city===cityF)&&(!typeF||x.c.acct===typeF)&&(!payF||x.c.pay===payF)&&(!petF||x.c.pet)&&(!techF||(techF==="__none"?!x.c.tech:x.c.tech===techF)))
+  $("#moreFilters").hidden=!all.length;$("#filters").hidden=!all.length;$("#custQ").hidden=!all.length;
+  const items=all.filter(x=>(filter==="all"||(filter==="urgent"?x.c.urgent:x.st.key===filter))&&(!cityF||x.city===cityF)&&(!typeF||x.c.acct===typeF)&&(!payF||x.c.pay===payF)&&(!petF||x.c.pet)&&(!techF||(techF==="__none"?!x.c.tech:x.c.tech===techF))&&(!custQ||custMatch(x.c,custQ)))
     .sort((a,b)=>(b.c.urgent?1:0)-(a.c.urgent?1:0)||urgBy(a.c)-urgBy(b.c)||order[a.st.key]-order[b.st.key]||(a.st.next||0)-(b.st.next||0));
   const ul=$("#rows");ul.replaceChildren();
   if(!all.length){ul.innerHTML=`<li class="empty"><b>No customers yet.</b> Press <b>Add property</b> on the left and click a house, search an address above, or import a spreadsheet in Settings. Urgent, overdue and due-soon houses rise to the top of this list.</li>`;return;}
-  if(!items.length){ul.innerHTML=`<li class="empty">No customers match these filters.</li>`;return;}
+  if(!items.length){ul.innerHTML=custQ?`<li class="empty">No customers match “${esc(custQ)}”${filter!=="all"||cityF||typeF||payF||petF||techF?" with these filters":""}.</li>`:`<li class="empty">No customers match these filters.</li>`;return;}
   items.forEach(({pid,c,st})=>{
     const li=document.createElement("li");li.className="row"+(pid===selected?" sel":"")+(delSel.has(pid)?" del":"");li.tabIndex=0;
     const pill=c.urgent?`<span class="pill p-urg">Urgent</span>`:`<span class="pill p-${st.key}">${esc(st.label)}</span>`;
@@ -1241,7 +1287,14 @@ const AREA="-124.9,45.5,-116.9,49.05";
 // Box around the map view (at least ~70 km across) for statewide address lookups
 function nearBox(){const c=map.getCenter(),b=map.getBounds(),dx=Math.max(0.45,(b.getEast()-b.getWest())/2),dy=Math.max(0.32,(b.getNorth()-b.getSouth())/2);
   return{geometry:[c.lng-dx,c.lat-dy,c.lng+dx,c.lat+dy].join(","),geometryType:"esriGeometryEnvelope",inSR:"4326",spatialRel:"esriSpatialRelIntersects"};}
-$("#q").addEventListener("input",()=>{clearTimeout(qT);qT=setTimeout(runSearch,350);});
+let qMine=LS.get("tcpm.qmine",false);
+function setScope(on){qMine=on;LS.set("tcpm.qmine",on);const b=$("#qScope");b.setAttribute("aria-pressed",String(on));
+  $("#q").placeholder=on?"Search your customers: name, address, phone…":"Search a place or address, e.g. Horn Rapids Golf";
+  $("#q").setAttribute("aria-label",on?"Search your customers":"Search places and addresses");}
+setScope(qMine);
+$("#qScope").onclick=()=>{setScope(!qMine);$("#q").focus();if($("#q").value.trim())runSearch();};
+$("#q").addEventListener("input",()=>{clearTimeout(qT);if(qMine||$("#q").value.trim().length<3){runSearch();return;}qT=setTimeout(runSearch,350);});
+$("#q").addEventListener("focus",()=>{if($("#q").value.trim()&&results.children.length)results.hidden=false;});
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(qT);runSearch();}if(e.key==="Escape"){results.hidden=true;}});
 async function placeSearch(q){
   const u=new URL("https://photon.komoot.io/api/");u.searchParams.set("q",q);u.searchParams.set("bbox",AREA);u.searchParams.set("limit","8");u.searchParams.set("lang","en");
@@ -1261,8 +1314,18 @@ function localPlaces(q){
 async function runSearch(){
   const qRaw=$("#q").value.trim();
   const addr=qRaw.toUpperCase().replace(/[^A-Z0-9 ]/g,"").replace(/\s+/g," ");
-  if(qRaw.length<3){results.hidden=true;return;}
-  const my=++qSeq;results.hidden=false;results.innerHTML=`<li class="msg">Searching…</li>`;
+  const my=++qSeq;
+  const head=t=>{const li=document.createElement("li");li.className="h";li.textContent=t;results.appendChild(li);};
+  const item=(a,b,fn,cls,dot)=>{const li=document.createElement("li");if(cls)li.className=cls;const bt=document.createElement("button");bt.type="button";if(dot)bt.style.setProperty("--dot",dot);bt.innerHTML=`<span class="a">${esc(a)}</span><span class="b">${esc(b)}</span>`;bt.onclick=()=>{results.hidden=true;fn();};li.appendChild(bt);results.appendChild(li);};
+  // Your own customers first: instant, no network
+  const mine=qRaw?findCustomers(qRaw,qMine?40:5):[];
+  const custBlock=()=>{if(!mine.length)return;head(qMine?`Your customers · ${mine.length}`:"Your customers");mine.forEach(([pid,c])=>{const st=statusOf(c);
+    item(c.name||titleCase(c.info.address||"Customer"),[c.name?titleCase(c.info.address||""):"",cityName(c),c.urgent?"Urgent":st.label,c.tech].filter(Boolean).join(" · "),()=>{flyToPid(pid);select(pid);},"cust",c.urgent?"#e5484d":STATUS_COLOR[st.key]);});};
+  if(qMine){results.replaceChildren();if(!qRaw){results.hidden=true;return;}results.hidden=false;custBlock();
+    if(!mine.length)results.innerHTML=`<li class="msg">${Object.keys(customers).length?"None of your customers match. Try part of a name, street or phone number.":"No customers saved yet."} <button class="lnk" type="button" id="qAll">Search all of Washington instead</button></li>`;
+    const qa=$("#qAll");if(qa)qa.onclick=e=>{e.stopPropagation();setScope(false);runSearch();};return;}
+  if(qRaw.length<3){results.replaceChildren();custBlock();results.hidden=!mine.length;return;}
+  results.replaceChildren();results.hidden=false;custBlock();const wait=document.createElement("li");wait.className="msg";wait.textContent="Searching addresses and places…";results.appendChild(wait);
   const looksAddr=/^\d+\s/.test(addr);
   const jobs=[placeSearch(qRaw),...SOURCES.map(s=>arcQuery(s,{where:(s.where?s.where+" AND ":"")+`UPPER(${s.addrField}) LIKE '%${addr.replace(/'/g,"''")}%'`,resultRecordCount:"5",...(s.near?nearBox():{})}))];
   const res=await Promise.allSettled(jobs);
@@ -1270,10 +1333,8 @@ async function runSearch(){
   const places=[...localPlaces(qRaw),...(res[0].status==="fulfilled"?res[0].value:[])];
   const seen=new Set();const uniqPlaces=places.filter(p=>{const k=p.name.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,6);
   const feats=res.slice(1).flatMap(r=>r.status==="fulfilled"?r.value.feats:[]).slice(0,8);
-  results.replaceChildren();
-  const head=t=>{const li=document.createElement("li");li.className="h";li.textContent=t;results.appendChild(li);};
-  const item=(a,b,fn)=>{const li=document.createElement("li");const bt=document.createElement("button");bt.type="button";bt.innerHTML=`<span class="a">${esc(a)}</span><span class="b">${esc(b)}</span>`;bt.onclick=()=>{results.hidden=true;fn();};li.appendChild(bt);results.appendChild(li);};
-  const addrBlock=()=>{if(!feats.length)return;head("Addresses");feats.forEach(f=>{const p=f.properties;item(titleCase(p.address),`${cityOf(p)} · Parcel ${p.parcel}`,()=>{
+  results.replaceChildren();custBlock();const mineIds=new Set(mine.map(([pid])=>pid));
+  const addrBlock=()=>{const fs=feats.filter(f=>!mineIds.has(f.properties.pid));if(!fs.length)return;head(mine.length?"Other addresses":"Addresses");fs.forEach(f=>{const p=f.properties;item(titleCase(p.address),`${cityOf(p)} · Parcel ${p.parcel}`,()=>{
     parcels.set(p.pid,f);pushParcels();const[cx,cy]=centroid(f.geometry);map.flyTo({center:[cx,cy],zoom:18.2,pitch:map.getPitch()>5?60:0,speed:1.4});setTimeout(()=>select(p.pid),200);});});};
   const placeBlock=()=>{if(!uniqPlaces.length)return;head("Places");uniqPlaces.forEach(pl=>item(pl.name,pl.sub||"Place",()=>{
     if(pl.extent){map.fitBounds([[pl.extent[0],pl.extent[3]],[pl.extent[2],pl.extent[1]]],{padding:80,maxZoom:17.5,pitch:map.getPitch()>5?55:0});}
