@@ -14,6 +14,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: satellite map fills the window. A tool rail docks at the far left; a drawer (customers, sections, data, settings) opens beside it; search floats over the drawer; the property card docks right. Everything but the map can be hidden. */
@@ -310,6 +313,16 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
   body.card-open .maplibregl-ctrl-top-right{right:0}
   #modeBar{top:auto;bottom:150px}
   .pillmsg{bottom:150px!important}
+  /* Phones: the whole panel scrolls (filters included) so the customer list is always reachable,
+     and filter chips sit on one swipeable line instead of filling the panel */
+  .dv{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .dv .body{overflow:visible;flex:none}
+  .dv header .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+  .dv header .chips::-webkit-scrollbar{display:none}
+  .dv header .chips>*{flex:none}
+  /* Status pills sit just above the open panel instead of on top of it */
+  body:not(.drawer-closed):not(.card-open) .pillmsg{bottom:calc(45% + 94px)!important}
+  body.card-open .pillmsg{bottom:calc(60% + 94px)!important}
   /* iPhone: keep clear of the notch and home bar; 16px fields stop iOS zooming in when you tap one */
   #rail{bottom:calc(10px + env(safe-area-inset-bottom));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right))}
   #top{top:calc(10px + env(safe-area-inset-top))}
@@ -464,10 +477,13 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
       <div class="btns"><button class="btn sec2" id="tplBtn" type="button">Download template</button></div>
       <p style="font-size:13px">Records in Word docs, PDFs or on paper? Send them to Claude in chat to turn them into a sheet you can drop here.</p>
       <div class="grp">Backup</div>
-      <p>Customers are saved in this browser on this computer. Download a backup now and then, and restore it on another device.</p>
+      <p>When you're signed in, customers, visits, groups and drawn lots are saved to your private Supabase database, and only people on your team list can see them. A backup file is a second copy you keep yourself. Download one about once a month and keep it somewhere safe, like Google Drive or iCloud.</p>
       <div class="btns"><button class="btn sec2" id="exportBtn" type="button">Download backup</button><button class="btn sec2" id="importBtn" type="button">Restore backup</button></div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
       <p id="saved" style="font-size:12.5px;color:var(--ink-3)"></p>
+      <p id="lastBackup" style="font-size:12.5px;color:var(--ink-3)"></p>
+      <div class="grp">Recently deleted</div>
+      <div id="trashBox"><p style="font-size:13px">Sign in to see customers deleted in the last 6 months.</p></div>
       <div class="grp">Calendar</div>
       <p>Each property card has an <b>Add to Google Calendar</b> button for its next visit. You can also download every upcoming visit as one calendar file to import into Google Calendar.</p>
       <div class="btns"><button class="btn sec2" id="icsBtn" type="button">Download upcoming visits (.ics)</button></div>
@@ -545,7 +561,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const titleCase=s=>String(s??"").toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 const digits=s=>String(s??"").replace(/\D/g,"");
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}};
+// lsBad: this browser failed to save something (storage full). The sync bookmark then stops
+// advancing, so a reload can't mistake an older local copy for a newer edit and push it over the shared list.
+let lsBad=false;
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){if(/^(tricities-property-map|tcpm\.(lots|groups))/.test(k))lsBad=true;return false;}}};
 
 /* ---------- Public parcel sources ---------- */
 // Washington county FIPS codes (the statewide layer's COUNTY_NM)
@@ -828,7 +847,7 @@ let pushT=null;
 function pushParcels(){clearTimeout(pushT);pushT=setTimeout(()=>{
   const feats=[];for(const f of parcels.values()){const q=f.properties.pid;if(q[0]==="F"&&pascoIds.has(q.slice(2)))continue;if(q.startsWith("W5-")&&bentonIds.has(q.slice(3)))continue;feats.push(f);}
   map.getSource("parcels")&&map.getSource("parcels").setData({type:"FeatureCollection",features:feats});
-},120);}
+},250);}
 function addFeatures(list){list.forEach(f=>{const p=f.properties;if(p.pid[0]==="P")pascoIds.add(p.pid.slice(2));if(p.pid[0]==="B")bentonIds.add(digits(p.parcel));parcels.set(p.pid,f);});}
 let failNoted=false;
 async function loadCell(key){
@@ -1087,7 +1106,7 @@ let filter="all",cityF="",typeF="",payF="",petF=false,techF="";
 $("#fType").onchange=e=>{typeF=e.target.value;renderList();};$("#fTech").onchange=e=>{techF=e.target.value;renderList();};$("#fPay").onchange=e=>{payF=e.target.value;renderList();};$("#fPet").onclick=()=>{petF=!petF;renderList();};
 const MAIN_CITIES=["Richland","Kennewick","Pasco","West Richland"];
 function cityName(c){const info=c.info||{};if(info.custom&&!info.cityLine)return "Other";
-  const n=titleCase(String(cityOf(info)).split(",")[0].replace(/\d{5}.*/,"").trim());return /^(W|West) Richland$/i.test(n)?"West Richland":(n||"Other");}
+  let n=titleCase(String(cityOf(info)).split(",")[0].replace(/\d{5}.*/,"").trim());n=n.replace(/\s+(WA|Wa)$/,"");return /^(W|West) Richland$/i.test(n)?"West Richland":(n||"Other");}
 const urgBy=c=>c.urgentBy?parseDay(c.urgentBy):9e15;
 // Search your own customers by name, address, city, phone, email, group, notes (every word must match)
 let custQ="";
@@ -1541,16 +1560,29 @@ $("#bOff").onclick=()=>{setPressed($("#bOff"),$("#bOn"));map.setLayoutProperty("
 $("#exportBtn").onclick=()=>{
   const blob=new Blob([JSON.stringify({app:"tricities-property-map",version:2,saved:new Date().toISOString(),customers,sections:mySecs,lots:customLots,groups},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`customers-backup-${isoDay(Date.now())}.json`;document.body.appendChild(a);a.click();a.remove();
+  LS.set("tcpm.lastBackup",Date.now());renderLastBackup();
   toast("Backup file downloaded");
 };
+function renderLastBackup(){const t=LS.get("tcpm.lastBackup",0),el=$("#lastBackup");if(!el)return;
+  el.textContent=t?`Last backup from this device: ${fmtDay(t)}.`:"No backup downloaded on this device yet.";}
+renderLastBackup();
+// Once a month, remind the device that downloads backups to grab a fresh one
+setTimeout(()=>{const t=LS.get("tcpm.lastBackup",0);if(t&&Date.now()-t>30*DAY&&Object.keys(customers).length)
+  toast("It's been a month since your last backup.",{label:"Download",fn:()=>$("#exportBtn").click()});},8000);
 $("#importBtn").onclick=()=>$("#importFile").click();
 $("#importFile").onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
-  try{const j=JSON.parse(await file.text());if(!j.customers)throw 0;customers={...customers,...j.customers};
+  try{const j=JSON.parse(await file.text());if(!j.customers||typeof j.customers!=="object")throw 0;
+    // A backup is older than what's on the map. Only replace customers that already exist if the user says so.
+    const both=Object.keys(j.customers).filter(k=>customers[k]);
+    const replace=both.length?confirm(`${both.length} of the customers in this backup are already on the map. Replace them with the older copies from the backup?\n\nOK replaces them. Cancel keeps what's on the map now and only adds customers that are missing.`):false;
+    const pick=(cur,inc)=>{const o={...cur};Object.keys(inc).forEach(k=>{if(replace||!cur[k])o[k]=inc[k];});return o;};
+    Object.assign(customers,pick(customers,j.customers));
     if(Array.isArray(j.sections)){const names=new Set(mySecs.map(s=>s.n));j.sections.forEach(s=>{if(!names.has(s.n))mySecs.push(s);});LS.set("tcpm.sections",mySecs);}
-    if(j.lots&&typeof j.lots==="object"){customLots={...customLots,...j.lots};saveLots();renderLots();}
-    if(j.groups&&typeof j.groups==="object"){groups={...groups,...j.groups};saveGroups();}
-    persist();renderCustomers();renderList();toast(`Restored ${Object.keys(j.customers).length} customers`);}
+    if(j.lots&&typeof j.lots==="object"){Object.assign(customLots,pick(customLots,j.lots));saveLots();renderLots();}
+    if(j.groups&&typeof j.groups==="object"){Object.assign(groups,pick(groups,j.groups));saveGroups();}
+    const added=Object.keys(j.customers).length-both.length;
+    persist();renderCustomers();renderList();toast(replace?`Restored ${Object.keys(j.customers).length} customers`:`Added ${added} missing customer${added===1?"":"s"}`);}
   catch(err){toast("That file isn't a customer backup from this map.");}
   e.target.value="";
 };
@@ -2046,7 +2078,7 @@ const emptySnap=()=>({init:false,customer:{},lot:{},group:{}});
 // snap = what the cloud held the last time this browser synced, so we can tell local edits from remote ones
 let snap=LS.get("tcpm.sync.snap",null)||emptySnap();
 let sb=null,sUser=null,sMember=false,sState="off",sMsg="",sChan=null,sTimer=null,sBusy=null,sQuiet=false,sLastFull=0,sDirty=new Set(),sDrawT=null;
-const saveSnap=()=>LS.set("tcpm.sync.snap",snap);
+const saveSnap=()=>{if(!lsBad)LS.set("tcpm.sync.snap",snap);};
 function syncOn(){return!!(sb&&sUser&&sMember);}
 function syncChanged(){if(sQuiet||!syncOn())return;clearTimeout(sTimer);sTimer=setTimeout(()=>run(pushLocal),700);}
 function setSync(st,msg){sState=st;sMsg=msg||"";renderSync();}
@@ -2078,7 +2110,7 @@ async function onUser(){
   if(!data.length){setSync("nomember");return;}
   sMember=true;
   sChan=sb.channel("records").on("postgres_changes",{event:"*",schema:"public",table:"records"},onRemote).subscribe();
-  await run(fullSync);persist();
+  await run(fullSync);persist();if(view==="settings")renderTrash();
 }
 async function fetchAll(){
   const out=[];
@@ -2176,6 +2208,29 @@ function renderSync(){
     Object.keys(customers).forEach(k=>delete customers[k]);Object.keys(customLots).forEach(k=>delete customLots[k]);Object.keys(groups).forEach(k=>delete groups[k]);
     snap=emptySnap();saveSnap();quietSave(new Set(Object.keys(KINDS)));select(null);redraw();toast("Signed out");};
 }
+
+/* Recently deleted: read from the history table that supabase/history.sql sets up */
+async function renderTrash(){const box=$("#trashBox");if(!box)return;
+  if(!syncOn()){box.innerHTML=`<p style="font-size:13px">Sign in to see customers deleted in the last 6 months.</p>`;return;}
+  const{data,error}=await sb.from("records_history").select("kind,id,data,changed_at,changed_by").eq("action","delete").in("kind",["customer","lot"]).order("changed_at",{ascending:false}).limit(200);
+  if(error){box.innerHTML=/exist|schema cache|PGRST205|42P01/i.test(error.message+error.code)
+    ?`<p style="font-size:13px">Not switched on yet. Run <b>supabase/history.sql</b> once in the Supabase SQL Editor and deleted customers can be brought back from here for 6 months.</p>`
+    :`<p style="font-size:13px">Couldn't load recently deleted customers. Try again later.</p>`;return;}
+  const seen=new Set(),rows=[];
+  data.forEach(r=>{const k=r.kind+":"+r.id;if(seen.has(k))return;seen.add(k);if(KINDS[r.kind]()[r.id])return;rows.push(r);});
+  if(!rows.length){box.innerHTML=`<p style="font-size:13px">Nothing deleted in the last 6 months.</p>`;return;}
+  box.innerHTML=`<p style="font-size:13px">Deleted by mistake? Press Restore to put it back for everyone.</p><ul class="rows" style="margin:6px 0 0;padding:0"></ul>`;
+  const ul=box.querySelector("ul");
+  rows.slice(0,30).forEach(r=>{const d=r.data||{},li=document.createElement("li");li.className="row";
+    const title=r.kind==="lot"?((d.properties&&(d.properties.address||d.properties.name))||"Drawn lot"):titleCase((d.info&&d.info.address)||"Customer");
+    li.innerHTML=`<span class="addr">${esc(title)}</span><button class="btn sec2" type="button" style="padding:5px 10px">Restore</button>
+      <span class="who">${esc(d.name||(r.kind==="lot"?"Drawn lot":""))}</span><span class="when">Deleted ${esc(fmtDay(new Date(r.changed_at).getTime()))}${r.changed_by?" by "+esc(r.changed_by.split("@")[0]):""}</span>`;
+    li.querySelector("button").onclick=()=>{KINDS[r.kind]()[r.id]=r.data;
+      if(r.kind==="lot"){saveLots();renderLots();}else{persist();renderCustomers();renderList();}
+      li.remove();toast("Restored "+title);};
+    ul.appendChild(li);});
+}
+$("#dSettings").addEventListener("click",()=>{renderTrash();renderLastBackup();});
 
 function renderBiz(){const b=biz();$("#bizName").value=b.name;$("#bizPhone").value=b.phone;$("#bizPay").value=b.payLink;$("#bizReview").value=b.reviewLink;$("#bizRemind").value=b.remind;$("#bizReviewTxt").value=b.reviewTxt;}
 $("#bizSave").onclick=()=>{const u=s=>{s=s.trim();return s&&!/^https?:\/\//i.test(s)?"https://"+s:s;};
