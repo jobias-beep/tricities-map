@@ -362,6 +362,22 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
   #prop,#drawer{top:auto}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Pesticide records, invoices, weekly summary */
+.recbox{display:flex;flex-direction:column;gap:10px}
+.approw{display:flex;flex-direction:column;gap:8px;border:1px solid var(--rule);border-radius:8px;padding:9px;background:var(--paper)}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.pair{display:flex;gap:6px}.pair input{flex:1;min-width:0}.pair select{flex:none;width:auto;max-width:55%}
+details.recd{border:1px solid var(--rule);border-radius:8px;background:var(--paper);padding:0 10px}
+details.recd>summary{cursor:pointer;padding:9px 0;font-weight:700;font-size:13.5px}
+details.recd>summary small{color:var(--ink-3);font-weight:500}
+details.recd[open]{padding-bottom:10px}
+.visit .recst{font-size:12px;border-radius:6px;padding:4px 7px}
+.visit .recst.ok{background:#e8f6ee;color:#1c7a47}.visit .recst.bad{background:#fdecec;color:#b42318}
+.visit .recst .lnk{font-size:12px}
+.lic{display:grid;grid-template-columns:80px 1fr 1fr;gap:6px;align-items:center;font-size:13px}
+.lic.prod{grid-template-columns:1.3fr 1fr 1fr auto}
+.lic input{min-width:0}
+#licRows,#prodRows{display:flex;flex-direction:column;gap:6px}
 </style>
 </head>
 <body>
@@ -387,6 +403,10 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/></svg>Payments</button>
   <button class="tool" id="dLeads" aria-pressed="false" title="Houses you've knocked or quoted, and which streets turn into customers">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/><circle cx="18.5" cy="5.5" r="2.5" fill="currentColor" stroke="none"/></svg>Leads</button>
+  <button class="tool" id="dWeek" aria-pressed="false" title="Monday summary: revenue, jobs, who's behind, unpaid">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Weekly summary</button>
+  <button class="tool" id="dRec" aria-pressed="false" title="Pesticide application records for Washington (WSDA)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Pesticide records</button>
   <button class="tool" id="dSections" aria-pressed="false" title="Jump to an area">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Sections</button>
   <button class="tool" id="dGroups" aria-pressed="false" title="Owners and property managers">
@@ -424,6 +444,7 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
         <select class="mini" id="fPay" aria-label="Payment method"></select>
         <select class="mini" id="fTech" aria-label="Assigned to"></select>
         <button class="chip" id="fPet" type="button" aria-pressed="false">Has pets</button>
+        <button class="chip" id="fLate" type="button" aria-pressed="false" hidden>30+ days past due</button>
       </div>
     </header>
     <div class="body"><ul class="rows" id="rows"></ul></div>
@@ -449,6 +470,16 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
     <header><h2>Leads <small id="leadCount"></small></h2><p>Houses you've knocked on or quoted. Tap any house on the map to mark it.</p>
       <div class="chips" id="leadFilters" role="group" aria-label="Filter leads"></div></header>
     <div class="body" id="leadBody"></div>
+  </section>
+
+  <section class="dv" id="vWeek" hidden>
+    <header><h2>Weekly summary</h2><p>Revenue, jobs done, who's behind and unpaid balances for one week.</p></header>
+    <div class="body" id="weekBody"></div>
+  </section>
+
+  <section class="dv" id="vRec" hidden>
+    <header><h2>Pesticide records</h2><p>What was applied, where and by whom, as Washington (WSDA) requires.</p></header>
+    <div class="body" id="recPanel"></div>
   </section>
 
   <section class="dv" id="vSections" hidden>
@@ -487,6 +518,17 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
       <div class="f"><label for="bizRemind">Reminder text</label><textarea id="bizRemind"></textarea></div>
       <div class="f"><label for="bizReviewTxt">Review request text</label><textarea id="bizReviewTxt"></textarea><div class="hint">You can use {name}, {business}, {day}, {address}, {review} and {phone}.</div></div>
       <div class="btns"><button class="btn" id="bizSave" type="button">Save</button></div>
+      <div class="grp">Licenses, products and invoices</div>
+      <p style="font-size:13px">Printed on pesticide records and invoices. Shared with everyone on the customer list.</p>
+      <div class="f"><label for="bizAddr">Business address</label><input type="text" id="bizAddr" placeholder="e.g. 123 Main St, Kennewick, WA 99336"></div>
+      <div class="two"><div class="f"><label for="bizEmail">Business email</label><input type="email" id="bizEmail" placeholder="for invoices and the weekly summary"></div>
+      <div class="f"><label for="bizFirmLic">Business license # (WSDA)</label><input type="text" id="bizFirmLic" placeholder="optional"></div></div>
+      <div class="f"><label for="bizTerms">Invoices are due</label><select id="bizTerms"><option value="0">On receipt</option><option value="7">7 days after the visit</option><option value="15">15 days after the visit</option><option value="30">30 days after the visit</option></select><div class="hint">Customers show as past due after this. Payments flags anyone 30 or more days past due.</div></div>
+      <div class="f"><label>Applicator license # and vehicle plate, per person</label><div id="licRows"></div></div>
+      <div class="f"><label>Products you use</label><div id="prodRows"></div>
+        <div class="lic prod" style="margin-top:6px"><input type="text" id="prodNew" placeholder="Add a product" aria-label="New product name"><input type="text" id="prodNewEpa" placeholder="EPA reg. #" aria-label="New product EPA reg. number"><input type="text" id="prodNewConc" placeholder="Concentration" aria-label="New product concentration"><span></span></div>
+        <div class="hint">Picking a product on a visit fills in its EPA number and concentration.</div></div>
+      <div class="btns"><button class="btn" id="licSave" type="button">Save</button></div>
       <div class="grp">Shared customer list</div>
       <div id="syncBox"></div>
       <div class="grp">Photos on visits</div>
@@ -561,6 +603,14 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
     <footer id="msgFoot"></footer>
   </div>
 </div>
+<div id="recModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="recTitle">
+  <div class="modal-card card" style="width:min(560px,100%)">
+    <header><button class="close" id="recClose" type="button" aria-label="Close">×</button><h2 id="recTitle">Pesticide application record</h2><p id="recSub"></p></header>
+    <div class="list" id="recBody" style="padding:14px 18px;gap:10px"></div>
+    <footer><span style="flex:1"></span><button class="btn sec2" id="recCancel" type="button">Cancel</button><button class="btn" id="recSave" type="button">Save record</button></footer>
+  </div>
+</div>
+<datalist id="prodList"></datalist><datalist id="siteList"></datalist>
 <div id="importModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="impTitle">
   <div class="modal-card card">
     <header><button class="close" id="impClose" type="button" aria-label="Close">×</button><h2 id="impTitle">Review import</h2><p id="impSum"></p></header>
@@ -699,7 +749,7 @@ function visitNotesHtml(v){const t=v.tips||[],open=openVN.has(v.id),last=t[t.len
     <div class="vnadd"><textarea data-vn placeholder="e.g. Side gate sticks, lift it. Treat the shed next time. Owner prefers a text before arriving."></textarea>
     <div class="btns"><button class="btn sec2" type="button" data-act="addnote">Save note</button></div></div></div></div>`;}
 const owedOf=c=>(c.visits||[]).filter(v=>!v.paid&&+v.price>0).reduce((s,v)=>s+(+v.price),0);
-function addVisit(pid,v){const c=customers[pid];c.visits=[v,...(c.visits||[])].sort((a,b)=>b.date.localeCompare(a.date));if(!c.last||v.date>c.last)c.last=v.date;
+function addVisit(pid,v){const c=customers[pid];if(v.paid&&!v.paidOn)v.paidOn=v.date;c.visits=[v,...(c.visits||[])].sort((a,b)=>b.date.localeCompare(a.date));if(!c.last||v.date>c.last)c.last=v.date;
   if(c.appt&&v.date>=isoDay(parseDay(c.appt)-7*DAY))c.appt="";}
 
 /* ---------- Texts to customers: reminders, receipts, balances, reviews ---------- */
@@ -1025,12 +1075,13 @@ function renderCard(p,geom){
       <div class="f" style="align-self:end">${c.phone&&st.next?`<button class="btn sec2" id="cRemind" type="button" style="width:100%">Text reminder${c.reminded&&c.reminded===isoDay(st.next)?" again":""}</button>`:""}</div></div>
       <div class="hint" style="margin-top:-4px">${c.appt?"Booked dates win over the plan until you log that visit.":`Leave empty and the next visit is ${esc((PLANS[c.plan]||PLANS.quarterly).label.toLowerCase())} after the last one.`}${c.reminded&&st.next&&c.reminded===isoDay(st.next)?" Reminder already sent for this visit.":""}</div>
       ${st.key!=="done"?`<a class="vbtn" href="${esc(gcalUrl(c,p,visitDay(st)))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Add ${st.next&&st.key!=="over"?"next visit":"a visit"} to Google Calendar ↗</a>`:""}
-      <div class="owed${owedOf(c)?"":" zero"}" id="cOwed"${(c.visits||[]).some(v=>+v.price>0)?"":" hidden"}><span>${owedOf(c)?"Owes":"All paid up"}</span><b>${owedOf(c)?money2(owedOf(c)):""}</b></div>
+      <div class="owed${owedOf(c)?"":" zero"}" id="cOwed"${(c.visits||[]).some(v=>+v.price>0)?"":" hidden"}><span>${owedOf(c)?"Owes":"All paid up"}${owedOf(c)&&daysLate(c)>0?` <small style="font-weight:600">· ${daysLate(c)} days past due</small>`:""}</span><b>${owedOf(c)?money2(owedOf(c)):""}${owedOf(c)?` <button class="btn sec2" type="button" id="cInv" style="padding:4px 10px;font-size:12px;margin-left:6px">Invoice</button>`:""}</b></div>
       <div class="btns"><button class="btn" id="logVisit" type="button">Log a visit</button><button class="btn sec2" id="svcToday" type="button">Serviced today</button></div>
       <div class="vbox" id="visitForm" hidden>
         <div class="two"><div class="f"><label for="vDate">Date</label><input id="vDate" type="date" value="${isoDay(Date.now())}"></div>
         <div class="f"><label for="vBy">Done by</label><select id="vBy">${optList(teamNames(),me||c.tech||"","Not set")}</select></div></div>
-        <div class="f"><label for="vProd">Products used</label><input id="vProd" type="text" placeholder="e.g. Bifen perimeter, Advion gel in kitchen"></div>
+        <details class="recd" id="vRecD" open><summary>Pesticide application record <small>· Washington requires it the same day</small></summary>${recEditorHtml({},me||c.tech)}</details>
+        <div class="f"><label for="vProd">Other products or summary <small style="font-weight:500;color:var(--ink-3)">(optional)</small></label><input id="vProd" type="text" placeholder="e.g. Bifen perimeter, Advion gel in kitchen"></div>
         <div class="f"><label for="vNotes">What you did / saw</label><textarea id="vNotes" placeholder="e.g. Treated perimeter and garage, ant trail by back slider"></textarea></div>
         <div class="f"><label for="vPhotos">Photos</label><input id="vPhotos" type="file" accept="image/*" multiple></div>
         <div class="two"><div class="f"><label for="vPrice">Charged ($)</label><input id="vPrice" type="text" inputmode="decimal" value="${esc(c.price||"")}" placeholder="0"></div>
@@ -1051,13 +1102,14 @@ function renderCard(p,geom){
       ${groupFieldHtml(c)}
       <div class="btns"><button class="btn" id="saveCust" type="button">Save changes</button><button class="btn warn" id="rmCust" type="button">Remove</button></div></div>
       ${portalHtml(p.pid)}${leads[p.pid]?leadNoteHtml(p.pid):""}
-      <div class="svc"><h4>Visit history${(c.visits||[]).length?` <small style="font-weight:500;color:var(--ink-3)">${c.visits.length}</small>`:""}</h4>
+      <div class="svc"><h4>Visit history${(c.visits||[]).length?` <small style="font-weight:500;color:var(--ink-3)">${c.visits.length}</small>`:""}${(c.visits||[]).some(hasRec)?` <button class="lnk" type="button" id="cRecPdf" style="float:right;font-size:12px">Pesticide records PDF</button>`:""}</h4>
       ${(c.visits||[]).length?`<ul class="vlist">${c.visits.map(v=>`<li class="visit" data-id="${esc(v.id)}"><span class="d">${esc(fmtDay(parseDay(v.date)))}${v.by?` <span class="by">· ${esc(v.by)}</span>`:""}</span>
         <span class="amt">${+v.price>0?esc(money2(v.price))+` <button type="button" class="paybtn ${v.paid?"paid":"unpaid"}" data-act="pay">${v.paid?"Paid":"Unpaid"}</button>`:""}</span>
         ${v.products?`<span class="x"><b>Products:</b> ${esc(v.products)}</span>`:""}${v.notes?`<span class="x">${esc(v.notes)}</span>`:""}
         ${(v.photos||[]).length?`<span class="phs">${v.photos.map(ph=>`<a target="_blank" rel="noopener"><img data-ph="${esc(ph)}" alt="Visit photo" loading="lazy"></a>`).join("")}</span>`:""}
+        ${recStatusHtml(v)}
         ${visitNotesHtml(v)}
-        <span class="tools"><button class="lnk" type="button" data-act="receipt">${v.receipt?"Receipt sent · send again":"Send receipt"}</button>${c.phone?`<button class="lnk" type="button" data-act="review">${v.review?"Review asked":"Ask for review"}</button>`:""}<button class="lnk" type="button" data-act="photo">Add photos</button><input type="file" accept="image/*" multiple hidden data-file><button class="lnk" type="button" data-act="del" style="color:var(--ink-3)">Delete visit</button></span></li>`).join("")}</ul>`
+        <span class="tools">${+v.price>0&&!v.paid?`<button class="lnk" type="button" data-act="inv">${v.inv?"Invoice again":"Invoice"}</button>`:""}<button class="lnk" type="button" data-act="receipt">${v.receipt?"Receipt sent · send again":"Send receipt"}</button>${c.phone?`<button class="lnk" type="button" data-act="review">${v.review?"Review asked":"Ask for review"}</button>`:""}<button class="lnk" type="button" data-act="photo">Add photos</button><input type="file" accept="image/*" multiple hidden data-file><button class="lnk" type="button" data-act="del" style="color:var(--ink-3)">Delete visit</button></span></li>`).join("")}</ul>`
         :`<p style="color:var(--ink-3);font-size:13px">No visits logged yet. Press <b>Log a visit</b> after each service to keep a full history here.</p>`}</div>`;
   }
   $("#propBody").innerHTML=h;
@@ -1079,18 +1131,21 @@ function renderCard(p,geom){
     persist();renderCustomers();renderCard(p,geom);renderList();if(view==="sched")renderSched();if(view==="pay")renderPay();
     toast((was&&!customers[p.pid].urgent?"Visit logged. Urgent cleared.":"Visit logged.")+(ns.next?" Next visit "+fmtDay(ns.next)+".":""),{label:"Send receipt",fn:()=>showReceipt(p.pid,v.id)});};
   $("#svcToday").onclick=()=>{const c2=customers[p.pid];logIt({id:vid(),date:isoDay(Date.now()),by:me||readTech()||"",products:"",notes:"",price:cleanMoney($("#cPrice").value),paid:false});};
-  $("#logVisit").onclick=()=>{$("#visitForm").hidden=false;$("#logVisit").parentElement.hidden=true;$("#vPrice").value=$("#cPrice").value;setTimeout(()=>$("#vProd").focus(),30);};
+  bindRec($("#vRecD [data-rec]"),lat,lng);
+  $("#logVisit").onclick=()=>{$("#visitForm").hidden=false;const st0=$('#vRecD [data-r="start"]');if(!st0.value)st0.value=nowHM();renderProdList();$("#logVisit").parentElement.hidden=true;$("#vPrice").value=$("#cPrice").value;setTimeout(()=>$("#vProd").focus(),30);};
   $("#vCancel").onclick=()=>{$("#visitForm").hidden=true;$("#logVisit").parentElement.hidden=false;};
   $("#vSave").onclick=()=>{const d=$("#vDate").value;if(!d){$("#vDate").focus();return;}
     const files=[...($("#vPhotos").files||[])];const v={id:vid(),date:d,by:$("#vBy").value,products:$("#vProd").value.trim(),notes:$("#vNotes").value.trim(),price:cleanMoney($("#vPrice").value),paid:$("#vPaid").checked};
-    logIt(v);if(files.length)addPhotos(p.pid,v.id,files);};
+    finishRec(v,readRec($("#vRecD [data-rec]")));logIt(v);if(files.length)addPhotos(p.pid,v.id,files);};
+  const ci=$("#cInv");if(ci)ci.onclick=()=>{Object.assign(customers[p.pid],read());persist();openInvoice(p.pid);};
+  const crp=$("#cRecPdf");if(crp)crp.onclick=()=>{const y=new Date().getFullYear(),rows=recRows({from:y+"-01-01",to:y+"-12-31",pid:p.pid});if(!rows.length){toast("No pesticide records for this customer this year");return;}sharePdf(recPdf(rows,String(y),customers[p.pid]),`pesticide-records-${y}-${titleCase(customers[p.pid].info.address||"").replace(/[^\w]+/g,"-")}.pdf`,"Pesticide records");};
   const rb=$("#cRemind");if(rb)rb.onclick=()=>{Object.assign(customers[p.pid],read());persist();showRemind(p.pid);};
   bindPortal(p,geom,read);
   loadThumbs($("#propBody"));
   $("#propBody").querySelectorAll("[data-vn]").forEach(ta=>ta.onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();ta.closest(".vn").querySelector("[data-act=addnote]").click();}});
   $("#propBody").querySelectorAll(".visit [data-act]").forEach(b=>{const id=b.closest(".visit").dataset.id;
     b.onclick=()=>{const c2=customers[p.pid],v=(c2.visits||[]).find(x=>x.id===id);if(!v)return;
-      if(b.dataset.act==="pay"){Object.assign(c2,read());v.paid=!v.paid;after(v.paid?"Marked paid":"Marked unpaid");return;}
+      if(b.dataset.act==="pay"){Object.assign(c2,read());v.paid=!v.paid;v.paidOn=v.paid?isoDay(Date.now()):"";after(v.paid?"Marked paid":"Marked unpaid");return;}
       if(b.dataset.act==="notes"){const open=!openVN.has(id);open?openVN.add(id):openVN.delete(id);const box=b.closest(".vn");box.querySelector(".vnbody").hidden=!open;b.setAttribute("aria-expanded",String(open));
         const pv=b.querySelector(".pv");if(pv)pv.hidden=open;if(open){const ta=box.querySelector("[data-vn]");if(!(v.tips||[]).length)ta.focus();}return;}
       if(b.dataset.act==="addnote"){const ta=b.closest(".vn").querySelector("[data-vn]"),text=ta.value.trim();if(!text){ta.focus();return;}
@@ -1098,6 +1153,8 @@ function renderCard(p,geom){
       if(b.dataset.act==="rmnote"){const nid=b.closest(".vnote").dataset.nid,old=(v.tips||[]).find(n=>n.id===nid);if(!old)return;Object.assign(c2,read());v.tips=v.tips.filter(n=>n.id!==nid);after("Note removed");
         toast("Note removed",{label:"Undo",fn:()=>{const c3=customers[p.pid],v3=c3&&(c3.visits||[]).find(x=>x.id===id);if(!v3)return;v3.tips=[...(v3.tips||[]),old].sort((a,b)=>(a.at||"").localeCompare(b.at||""));persist();renderCard(p,geom);}});return;}
       if(b.dataset.act==="receipt"){Object.assign(c2,read());persist();showReceipt(p.pid,id);return;}
+      if(b.dataset.act==="inv"){Object.assign(c2,read());persist();openInvoice(p.pid,[id]);return;}
+      if(b.dataset.act==="rec"){Object.assign(c2,read());persist();openRec(p.pid,id);return;}
       if(b.dataset.act==="review"){Object.assign(c2,read());persist();askReview(p.pid,id);return;}
       if(b.dataset.act==="photo"){const fi=b.parentElement.querySelector("[data-file]");fi.onchange=()=>{const fs=[...fi.files];fi.value="";addPhotos(p.pid,id,fs);};fi.click();return;}
       if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Tap again to delete";b.style.color="var(--s-over)";setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent="Delete visit";b.style.color="";}},4000);return;}
@@ -1134,10 +1191,10 @@ function flyToPid(pid){
   const f=featureFor(pid);if(!f)return;const[cx,cy]=centroid(f.geometry);
   map.flyTo({center:[cx,cy],zoom:Math.max(map.getZoom(),18),pitch:map.getPitch()>5?60:0,speed:1.4});
 }
-let filter="all",cityF="",typeF="",payF="",petF=false,techF="";
+let filter="all",cityF="",typeF="",payF="",petF=false,techF="",lateF=false;
 [["all","All"],["urgent","Urgent"],["over","Overdue"],["due","Due soon"],["new","New"],["ok","Up to date"]].forEach(([k,l])=>{const b=document.createElement("button");b.type="button";b.className="chip";b.dataset.k=k;
   b.innerHTML=k==="urgent"?`<i style="background:#e5484d;box-shadow:0 0 0 2px #fde8e8"></i>`:k!=="all"?`<i style="background:${STATUS_COLOR[k]}"></i>`:"";b.append(l);b.onclick=()=>{filter=k;renderList();};$("#filters").appendChild(b);});
-$("#fType").onchange=e=>{typeF=e.target.value;renderList();};$("#fTech").onchange=e=>{techF=e.target.value;renderList();};$("#fPay").onchange=e=>{payF=e.target.value;renderList();};$("#fPet").onclick=()=>{petF=!petF;renderList();};
+$("#fType").onchange=e=>{typeF=e.target.value;renderList();};$("#fTech").onchange=e=>{techF=e.target.value;renderList();};$("#fPay").onchange=e=>{payF=e.target.value;renderList();};$("#fPet").onclick=()=>{petF=!petF;renderList();};$("#fLate").onclick=()=>{lateF=!lateF;renderList();};
 const MAIN_CITIES=["Richland","Kennewick","Pasco","West Richland"];
 function cityName(c){const info=c.info||{};if(info.custom&&!info.cityLine)return "Other";
   let n=titleCase(String(cityOf(info)).split(",")[0].replace(/\d{5}.*/,"").trim());n=n.replace(/\s+(WA|Wa)$/,"");return /^(W|West) Richland$/i.test(n)?"West Richland":(n||"Other");}
@@ -1169,8 +1226,9 @@ function renderList(){
   $("#fType").innerHTML=optList(types,typeF,"All account types");$("#fPay").innerHTML=optList(pays,payF,"All payment types");
   const tn=teamNames().filter(n=>all.some(x=>x.c.tech===n));$("#fTech").innerHTML=`<option value="">Everyone's</option>`+tn.map(n=>`<option value="${esc(n)}"${n===techF?" selected":""}>${esc(n)}'s</option>`).join("")+`<option value="__none"${techF==="__none"?" selected":""}>Not assigned</option>`;$("#fTech").hidden=!tn.length;if(!tn.length)techF="";
   const fp=$("#fPet");fp.setAttribute("aria-pressed",String(petF));fp.innerHTML=PAW+` Has pets${pets?` <span class="n">${pets}</span>`:""}`;
+  {const nl=all.filter(x=>isLate(x.c)).length,fl=$("#fLate");if(!nl)lateF=false;fl.hidden=!nl&&!lateF;fl.setAttribute("aria-pressed",String(lateF));fl.innerHTML=`30+ days past due <span class="n">${nl}</span>`;}
   $("#moreFilters").hidden=!all.length;$("#filters").hidden=!all.length;$("#custQ").hidden=!all.length;
-  const items=all.filter(x=>(filter==="all"||(filter==="urgent"?x.c.urgent:x.st.key===filter))&&(!cityF||x.city===cityF)&&(!typeF||x.c.acct===typeF)&&(!payF||x.c.pay===payF)&&(!petF||x.c.pet)&&(!techF||(techF==="__none"?!x.c.tech:x.c.tech===techF))&&(!custQ||custMatch(x.c,custQ)))
+  const items=all.filter(x=>(filter==="all"||(filter==="urgent"?x.c.urgent:x.st.key===filter))&&(!cityF||x.city===cityF)&&(!typeF||x.c.acct===typeF)&&(!payF||x.c.pay===payF)&&(!petF||x.c.pet)&&(!lateF||isLate(x.c))&&(!techF||(techF==="__none"?!x.c.tech:x.c.tech===techF))&&(!custQ||custMatch(x.c,custQ)))
     .sort((a,b)=>(b.c.urgent?1:0)-(a.c.urgent?1:0)||urgBy(a.c)-urgBy(b.c)||order[a.st.key]-order[b.st.key]||(a.st.next||0)-(b.st.next||0));
   const ul=$("#rows");ul.replaceChildren();
   if(!all.length){ul.innerHTML=`<li class="empty"><b>No customers yet.</b> Press <b>Add property</b> on the left and click a house, search an address above, or import a spreadsheet in Settings. Urgent, overdue and due-soon houses rise to the top of this list.</li>`;return;}
@@ -1179,7 +1237,7 @@ function renderList(){
     const li=document.createElement("li");li.className="row"+(pid===selected?" sel":"")+(delSel.has(pid)?" del":"");li.tabIndex=0;
     const pill=c.urgent?`<span class="pill p-urg">Urgent</span>`:`<span class="pill p-${st.key}">${esc(st.label)}</span>`;
     const tags=[c.urgent&&(c.urgentNote||c.urgentBy)?`<span class="tg urg">${esc([c.urgentNote,c.urgentBy?"by "+fmtDay(parseDay(c.urgentBy)):""].filter(Boolean).join(" · "))}</span>`:"",
-      c.urgent?`<span class="tg">${esc(st.label)}</span>`:"",c.tech?`<span class="tg tech">${esc(c.tech)}</span>`:"",owedOf(c)?`<span class="tg owe">Owes ${esc(money2(owedOf(c)))}</span>`:"",c.acct?`<span class="tg">${esc(c.acct)}</span>`:"",c.pay?`<span class="tg">${esc(c.pay)}</span>`:"",
+      c.urgent?`<span class="tg">${esc(st.label)}</span>`:"",c.tech?`<span class="tg tech">${esc(c.tech)}</span>`:"",owedOf(c)?`<span class="tg owe">Owes ${esc(money2(owedOf(c)))}${isLate(c)?` · ${daysLate(c)}d past due`:""}</span>`:"",c.acct?`<span class="tg">${esc(c.acct)}</span>`:"",c.pay?`<span class="tg">${esc(c.pay)}</span>`:"",
       c.pet?`<span class="tg pet">${PAW}${esc(c.petNote||"Pets")}</span>`:""].filter(Boolean).join("");
     li.innerHTML=`<span class="addr">${esc(titleCase(c.info.address||"No address"))}</span>${pill}
       <span class="who">${esc(c.name||"Name not added")}${c.group&&groups[c.group]?" · "+esc(groups[c.group].name):""} · ${esc((PLANS[c.plan]||PLANS.quarterly).label)}</span><span class="when">${mode==="del"?(delSel.has(pid)?"Selected":"Click to select"):(st.next?"Next "+esc(fmtDayW(st.next)):"")}</span>${tags?`<span class="tags">${tags}</span>`:""}`;
@@ -1415,16 +1473,18 @@ function renderPay(){
     <div class="stat"><div class="k">Billed in ${esc(mName)}</div><div class="v">${money2(billedM)}</div></div>
     <div class="stat"><div class="k">Visits in ${esc(mName)}</div><div class="v">${visits.filter(v=>v.date.slice(0,7)===mon).length}</div></div>`;
   body.appendChild(st);
+  renderLate(body);
   const owing=all.filter(x=>x.owed>0).map(x=>({...x,oldest:(x.c.visits||[]).filter(v=>!v.paid&&+v.price>0).map(v=>v.date).sort()[0]})).sort((a,b)=>a.oldest.localeCompare(b.oldest));
   const g=document.createElement("div");g.className="grp";g.textContent=owing.length?`Who owes you · ${owing.length}`:"Who owes you";body.appendChild(g);
   if(!owing.length){const e=document.createElement("div");e.className="empty";e.innerHTML=visits.length?"<b>Everyone is paid up.</b>":"Log visits with a price on each property card, and anything unpaid shows up here.";body.appendChild(e);}
   else{const ul=document.createElement("ul");ul.className="rows";body.appendChild(ul);
     owing.forEach(x=>{const n=(x.c.visits||[]).filter(v=>!v.paid&&+v.price>0).length;const days=Math.round((today()-parseDay(x.oldest))/DAY);
       const li=custRow(x.pid,`<span class="amt" style="color:#b42318">${esc(money2(x.owed))}</span>`,
-        `<span class="tags"><span class="tg">${n} unpaid visit${n>1?"s":""}</span><span class="tg${days>30?" owe":""}">Oldest ${esc(fmtDay(parseDay(x.oldest)))}${days>0?` · ${days}d ago`:""}</span>${x.c.pay?`<span class="tg">${esc(x.c.pay)}</span>`:""}</span>
-        <span class="act">${x.c.phone?`<button class="btn sec2" type="button" data-bal>Text balance</button><a class="btn sec2" style="text-decoration:none" href="tel:${esc(digits(x.c.phone))}">Call</a>`:""}<button class="btn" type="button" data-paid>Mark all paid</button></span>`);
+        `<span class="tags"><span class="tg">${n} unpaid visit${n>1?"s":""}</span>${daysLate(x.c)>=30?`<span class="tg owe">${daysLate(x.c)} days past due</span>`:""}<span class="tg">Oldest ${esc(fmtDay(parseDay(x.oldest)))}${days>0?` · ${days}d ago`:""}</span>${x.c.pay?`<span class="tg">${esc(x.c.pay)}</span>`:""}</span>
+        <span class="act">${x.c.phone?`<button class="btn sec2" type="button" data-bal>Text balance</button><a class="btn sec2" style="text-decoration:none" href="tel:${esc(digits(x.c.phone))}">Call</a>`:""}<button class="btn sec2" type="button" data-inv>Invoice</button><button class="btn" type="button" data-paid>Mark all paid</button></span>`);
+      li.querySelector("[data-inv]").onclick=()=>openInvoice(x.pid);
       const bb=li.querySelector("[data-bal]");if(bb)bb.onclick=()=>showBalance(x.pid);
-      li.querySelector("[data-paid]").onclick=()=>{(customers[x.pid].visits||[]).forEach(v=>{if(+v.price>0)v.paid=true;});persist();renderList();renderPay();if(selected===x.pid)select(x.pid);toast("Marked paid");};
+      li.querySelector("[data-paid]").onclick=()=>{(customers[x.pid].visits||[]).forEach(v=>{if(+v.price>0&&!v.paid){v.paid=true;v.paidOn=isoDay(Date.now());}});persist();renderList();renderPay();if(selected===x.pid)select(x.pid);toast("Marked paid");};
       ul.appendChild(li);});}
   const rec=visits.filter(v=>v.paid&&+v.price>0).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,15);
   if(rec.length){const g2=document.createElement("div");g2.className="grp";g2.textContent="Recently paid";body.appendChild(g2);
@@ -1457,6 +1517,325 @@ function renderSummary(body,all,visits){
   const active=all.filter(x=>{const st=statusOf(x.c);return st.key!=="done"&&x.c.last;}).length,lapsed=all.filter(x=>statusOf(x.c).key==="over"&&parseDay(x.c.last)&&statusOf(x.c).next<today()-30*DAY).length;
   const p=document.createElement("p");p.className="hint";p.textContent=`${active} active customer${active===1?"":"s"}${lapsed?`, ${lapsed} more than a month overdue (may have dropped off)`:""}.`;body.appendChild(p);
 }
+
+/* ---------- Small PDF writer (Helvetica, letter size) used for invoices, pesticide records and the weekly summary ---------- */
+const PDF_W={n:[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+  b:[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]};
+const pdfClean=s=>String(s??"").replace(/[\u2018\u2019\u2032]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014\u2212]/g,"-").replace(/\u2026/g,"...").replace(/[\u2192]/g,"->").replace(/\s+/g," ").replace(/[^\x20-\xff]/g,"?");
+class PDFDoc{
+  constructor(landscape){this.W=landscape?792:612;this.H=landscape?612:792;this.pages=[];this.addPage();}
+  addPage(){this.p={ops:[],links:[]};this.pages.push(this.p);return this;}
+  width(s,size,bold){const w=bold?PDF_W.b:PDF_W.n;let t=0;for(const ch of pdfClean(s)){const c=ch.charCodeAt(0);t+=c>=32&&c<=126?w[c-32]:556;}return t*size/1000;}
+  text(x,y,s,o){o=o||{};const size=o.size||10,str=pdfClean(s);let xx=x;if(o.align==="right")xx=x-this.width(str,size,o.bold);else if(o.align==="center")xx=x-this.width(str,size,o.bold)/2;
+    const col=o.color||[0.1,0.12,0.15];const esc2=str.replace(/[\\()]/g,m=>"\\"+m).replace(/[\x80-\xff]/g,m=>"\\"+m.charCodeAt(0).toString(8).padStart(3,"0"));
+    this.p.ops.push(`BT /${o.bold?"F2":"F1"} ${size} Tf ${col.join(" ")} rg ${xx.toFixed(2)} ${(this.H-y).toFixed(2)} Td (${esc2}) Tj ET`);
+    if(o.link)this.p.links.push([xx,this.H-y-2,xx+this.width(str,size,o.bold),this.H-y+size,o.link]);return this;}
+  wrap(s,maxW,size,bold){const out=[];String(s??"").split(/\n/).forEach(par=>{const words=pdfClean(par).split(" ");let line="";
+    words.forEach(w=>{const t=line?line+" "+w:w;if(this.width(t,size,bold)<=maxW||!line){line=t;
+      while(this.width(line,size,bold)>maxW&&line.length>1){let k=line.length;while(k>1&&this.width(line.slice(0,k),size,bold)>maxW)k--;out.push(line.slice(0,k));line=line.slice(k);}}
+      else{out.push(line);line=w;}});out.push(line);});return out;}
+  rect(x,y,w,h,col){this.p.ops.push(`${col.join(" ")} rg ${x.toFixed(2)} ${(this.H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);return this;}
+  line(x1,y1,x2,y2,col,lw){this.p.ops.push(`${(col||[0.82,0.85,0.88]).join(" ")} RG ${lw||0.7} w ${x1.toFixed(2)} ${(this.H-y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.H-y2).toFixed(2)} l S`);return this;}
+  // Table with wrapped cells and repeated header row; returns the y below it
+  table(x,y,cols,rows,o){o=o||{};const size=o.size||8.5,lh=size*1.25,pad=4,bottom=this.H-40;
+    const head=()=>{const hh=lh+pad*2;this.rect(x,y,cols.reduce((s,c)=>s+c.w,0),hh,[0.93,0.95,0.97]);let cx=x;cols.forEach(c=>{this.text(c.align==="right"?cx+c.w-pad:cx+pad,y+pad+size,c.t,{size,bold:true,color:[0.3,0.35,0.4],align:c.align});cx+=c.w;});y+=hh;};
+    head();
+    rows.forEach(r=>{const cells=cols.map((c,i)=>this.wrap(r.cells[i],c.w-pad*2,size,c.bold));const hh=Math.max(...cells.map(l=>l.length))*lh+pad*2;
+      if(y+hh>bottom){this.addPage();y=o.top||40;head();}
+      if(r.fill)this.rect(x,y,cols.reduce((s,c)=>s+c.w,0),hh,r.fill);
+      let cx=x;cells.forEach((ls,i)=>{ls.forEach((l,k)=>this.text(cols[i].align==="right"?cx+cols[i].w-pad:cx+pad,y+pad+size+k*lh,l,{size,bold:cols[i].bold,align:cols[i].align,color:r.color}));cx+=cols[i].w;});
+      y+=hh;this.line(x,y,x+cols.reduce((s,c)=>s+c.w,0),y);});
+    return y;}
+  footer(txt){const n=this.pages.length;this.pages.forEach((pg,i)=>{const keep=this.p;this.p=pg;this.text(36,this.H-20,txt,{size:7.5,color:[0.5,0.55,0.6]});this.text(this.W-36,this.H-20,`Page ${i+1} of ${n}`,{size:7.5,color:[0.5,0.55,0.6],align:"right"});this.p=keep;});return this;}
+  blob(){const objs=[];const add=s=>{objs.push(s);return objs.length;};
+    add("<< /Type /Catalog /Pages 2 0 R >>");add("");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    const kids=[];this.pages.forEach(pg=>{const s=pg.ops.join("\n");const cs=add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);
+      const an=pg.links.map(l=>add(`<< /Type /Annot /Subtype /Link /Rect [${l.slice(0,4).map(n=>n.toFixed(1)).join(" ")}] /Border [0 0 0] /A << /S /URI /URI (${pdfClean(l[4]).replace(/[\\()]/g,m=>"\\"+m)}) >> >>`));
+      kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cs} 0 R${an.length?` /Annots [${an.map(n=>n+" 0 R").join(" ")}]`:""} >>`));});
+    objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+    let out="%PDF-1.4\n%\xe2\xe3\xcf\xd3\n";const offs=[];objs.forEach((o,i)=>{offs.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`;});
+    const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offs.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return new Blob([u],{type:"application/pdf"});}
+}
+function dlBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+async function sharePdf(blob,name,title){try{const f=new File([blob],name,{type:"application/pdf"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title});return true;}}catch(e){if(e&&e.name==="AbortError")return true;}dlBlob(blob,name);return false;}
+const canSharePdf=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.pdf",{type:"application/pdf"})]}));}catch(e){return false;}};
+const fullAddr=c=>[titleCase(c.info&&c.info.address||""),cityName(c)].filter(x=>x&&x!=="Other").join(", ");
+
+/* ---------- Business details kept in groups["__biz"] (synced): address, email, terms, licenses, product list ---------- */
+const bizX=()=>(groups[BIZ]||{});
+const licOf=n=>(n&&(bizX().lic||{})[n])||{};
+const prodLib=()=>bizX().products||[];
+// Saved product list plus anything already typed on a record, so picking a product fills its EPA number
+function allProds(){const m=new Map();prodLib().forEach(x=>m.set(x.n.toLowerCase(),{...x}));
+  Object.values(customers).forEach(c=>(c.visits||[]).forEach(v=>((v.rec&&v.rec.apps)||[]).forEach(a=>{if(!a.p)return;const k=a.p.toLowerCase(),x=m.get(k);
+    if(!x)m.set(k,{n:a.p,epa:a.epa||"",conc:a.conc||"",unit:a.unit||""});else["epa","conc","unit"].forEach(f=>{if(!x[f]&&a[f])x[f]=a[f];});})));
+  return[...m.values()].sort((a,b)=>a.n.localeCompare(b.n));}
+const termsDays=()=>+bizX().terms||0;
+function saveBizX(patch){groups[BIZ]={...(groups[BIZ]||{}),...patch};saveGroups();}
+function learnProducts(rec){const lib=[...prodLib()];let ch=false;
+  (rec.apps||[]).forEach(a=>{if(!a.p)return;const i=lib.findIndex(x=>x.n.toLowerCase()===a.p.toLowerCase());
+    if(i<0){lib.push({n:a.p,epa:a.epa||"",conc:a.conc||"",unit:a.unit||""});ch=true;}
+    else{const x=lib[i];["epa","conc","unit"].forEach(k=>{if(!x[k]&&a[k]){x[k]=a[k];ch=true;}});}});
+  if(ch)saveBizX({products:lib.sort((a,b)=>a.n.localeCompare(b.n))});}
+
+/* ---------- Pesticide application records (Washington WAC 16-228-1320, as amended Jan 1, 2026) ----------
+   visit.rec={start,end,wind,dir,temp,plate,apps:[{p,epa,how,amt,unit,conc,area,areaU,site,pests}]}; the applicator is visit.by,
+   whose license # and vehicle plate come from Settings. Kept inside the customer record, so it syncs like visits. */
+const HOW={outdoor:"Outdoor spray / granules",indoor:"Inside the structure",bait:"Bait stations"};
+const AMT_UNITS=["gal of mix","oz of product","lb of product","fl oz of product","g of product"];
+const SITES=["Perimeter / foundation","Exterior walls and eaves","Interior baseboards","Kitchen and baths","Garage","Crawl space","Attic","Yard / turf","Shrub beds","Bait stations"];
+const WDIRS=["N","NE","E","SE","S","SW","W","NW","Calm"];
+const recApps=v=>((v.rec&&v.rec.apps)||[]).filter(a=>a.p);
+const needsWeather=v=>recApps(v).some(a=>(a.how||"outdoor")==="outdoor");
+function recMissing(v){const r=v.rec||{},apps=recApps(v),m=[];
+  if(!apps.length)return v.products?["products, amounts and EPA numbers"]:[];
+  if(!r.start||!r.end)m.push("start and stop time");
+  if(!v.by)m.push("who applied it");else if(!licOf(v.by).no)m.push(v.by+"'s license #");
+  if(apps.some(a=>!a.epa))m.push("EPA reg. #");
+  if(apps.some(a=>!a.amt))m.push("amount");
+  if(apps.some(a=>!a.conc))m.push("concentration");
+  if(apps.some(a=>!a.area))m.push("area treated");
+  if(apps.some(a=>!a.site))m.push("site treated");
+  if(apps.some(a=>!a.pests))m.push("pests");
+  if(needsWeather(v)&&(!String(r.wind??"").trim()||!r.dir||!String(r.temp??"").trim()))m.push("wind and temperature");
+  if(!(r.plate||licOf(v.by).plate))m.push("vehicle plate");
+  return m;}
+const REC_FROM="2026-12-09";// visits before this were recorded on paper
+const hasRec=v=>recApps(v).length>0||!!(v.products&&v.date>=REC_FROM);
+const appLine=a=>[a.p,a.conc,a.amt?`${a.amt} ${a.unit||""}`.trim():"",a.area?`${num(a.area)} ${a.areaU||"sq ft"}`:"",a.site,a.pests?"for "+a.pests:""].filter(Boolean).join(" · ");
+function rate1000(a){const amt=parseFloat(a.amt),ar=parseFloat(String(a.area||"").replace(/,/g,""));if(!(amt>0&&ar>0))return "";const sq=(a.areaU==="acres")?ar*43560:ar;
+  return (a.areaU==="acres"?`${+(amt/ar).toFixed(2)} ${a.unit||""}/acre`:`${+(amt/sq*1000).toFixed(3)} ${a.unit||""}/1,000 sq ft`).trim();}
+const acresOf=a=>{const ar=parseFloat(String(a.area||"").replace(/,/g,""));if(!(ar>0))return "";return a.areaU==="acres"?String(ar):(ar/43560).toFixed(3);};
+function appRowHtml(a){a=a||{};const sel=(list,cur)=>list.map(o=>`<option${o===cur?" selected":""}>${esc(o)}</option>`).join("");
+  return `<div class="approw" data-app>
+    <div class="two"><div class="f"><label>Product</label><input type="text" data-a="p" list="prodList" value="${esc(a.p||"")}" placeholder="e.g. Bifen I/T"></div>
+    <div class="f"><label>EPA reg. #</label><input type="text" data-a="epa" value="${esc(a.epa||"")}" placeholder="e.g. 53883-118"></div></div>
+    <div class="two"><div class="f"><label>Where applied</label><select data-a="how">${Object.entries(HOW).map(([k,l])=>`<option value="${k}"${(a.how||"outdoor")===k?" selected":""}>${l}</option>`).join("")}</select></div>
+    <div class="f"><label>Concentration</label><input type="text" data-a="conc" value="${esc(a.conc||"")}" placeholder="e.g. 0.06% or 1 oz/gal"></div></div>
+    <div class="f"><label>Total amount applied</label><div class="pair"><input type="text" inputmode="decimal" data-a="amt" value="${esc(a.amt||"")}" placeholder="e.g. 2"><select data-a="unit">${sel(AMT_UNITS,a.unit||"gal of mix")}</select></div></div>
+    <div class="f"><label>Area treated</label><div class="pair"><input type="text" inputmode="decimal" data-a="area" value="${esc(a.area||"")}" placeholder="e.g. 2400"><select data-a="areaU">${sel(["sq ft","acres"],a.areaU||"sq ft")}</select></div></div>
+    <div class="two"><div class="f"><label>Site treated</label><input type="text" data-a="site" list="siteList" value="${esc(a.site||"")}" placeholder="e.g. Perimeter / foundation"></div>
+    <div class="f"><label>Pests</label><input type="text" data-a="pests" value="${esc(a.pests||"")}" placeholder="e.g. Spiders, ants"></div></div>
+    <button class="lnk" type="button" data-rm-app style="color:var(--ink-3);font-size:12px;align-self:flex-start">Remove this product</button></div>`;}
+function recEditorHtml(v,by){const r=v.rec||{},apps=recApps(v).length?recApps(v):[{}],plate=licOf(by||v.by).plate||"";
+  return `<div class="recbox" data-rec>
+    <div class="two"><div class="f"><label>Start time</label><input type="time" data-r="start" value="${esc(r.start||"")}"></div>
+    <div class="f"><label>Stop time</label><input type="time" data-r="end" value="${esc(r.end||"")}"></div></div>
+    <div data-apps>${apps.map(appRowHtml).join("")}</div>
+    <button class="btn sec2" type="button" data-add-app style="align-self:flex-start">+ Add another product</button>
+    <div class="three"><div class="f"><label>Wind (mph)</label><input type="text" inputmode="decimal" data-r="wind" value="${esc(r.wind??"")}"></div>
+    <div class="f"><label>Wind from</label><select data-r="dir"><option value="">–</option>${WDIRS.map(d=>`<option${r.dir===d?" selected":""}>${d}</option>`).join("")}</select></div>
+    <div class="f"><label>Temp (°F)</label><input type="text" inputmode="decimal" data-r="temp" value="${esc(r.temp??"")}"></div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sec2" type="button" data-wx>Fill in today's weather</button><span class="hint" data-wxmsg style="margin:0">Not needed for bait stations or inside-only jobs.</span></div>
+    <div class="f"><label>Vehicle plate</label><input type="text" data-r="plate" value="${esc(r.plate||"")}" placeholder="${esc(plate?plate+" (from Settings)":"Set a default per person in Settings")}"></div>
+  </div>`;}
+function readRec(box){const g=k=>{const e=box.querySelector(`[data-r="${k}"]`);return e?e.value.trim():"";};
+  const apps=[...box.querySelectorAll("[data-app]")].map(row=>{const o={};row.querySelectorAll("[data-a]").forEach(e=>o[e.dataset.a]=e.value.trim());o.amt=o.amt.replace(/[^0-9.]/g,"");o.area=o.area.replace(/[^0-9.]/g,"");return o;}).filter(a=>a.p);
+  return{start:g("start"),end:g("end"),wind:g("wind").replace(/[^0-9.]/g,""),dir:g("dir"),temp:g("temp").replace(/[^0-9.\-]/g,""),plate:g("plate"),apps};}
+function bindRec(box,lat,lng){
+  const fillLib=row=>{const p=row.querySelector('[data-a="p"]');p.onchange=()=>{const x=allProds().find(l=>l.n.toLowerCase()===p.value.trim().toLowerCase());if(!x)return;
+    [["epa",x.epa],["conc",x.conc]].forEach(([k,val])=>{const e=row.querySelector(`[data-a="${k}"]`);if(val&&!e.value)e.value=val;});if(x.unit)row.querySelector('[data-a="unit"]').value=x.unit;};
+    row.querySelector("[data-rm-app]").onclick=()=>{if(box.querySelectorAll("[data-app]").length>1)row.remove();else row.querySelectorAll("input").forEach(i=>i.value="");};};
+  box.querySelectorAll("[data-app]").forEach(fillLib);
+  box.querySelector("[data-add-app]").onclick=()=>{const last=[...box.querySelectorAll("[data-app]")].pop();const t=document.createElement("div");t.innerHTML=appRowHtml({site:last?last.querySelector('[data-a="site"]').value:"",pests:last?last.querySelector('[data-a="pests"]').value:""});
+    const row=t.firstElementChild;box.querySelector("[data-apps]").appendChild(row);fillLib(row);row.querySelector('[data-a="p"]').focus();};
+  box.querySelector("[data-wx]").onclick=async e=>{const msg=box.querySelector("[data-wxmsg]");msg.textContent="Getting weather…";
+    try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&current=temperature_2m,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`);
+      const j=await r.json(),c=j.current;if(!c)throw 0;const sp=Math.round(c.wind_speed_10m);
+      box.querySelector('[data-r="wind"]').value=sp;box.querySelector('[data-r="temp"]').value=Math.round(c.temperature_2m);box.querySelector('[data-r="dir"]').value=sp<1?"Calm":WDIRS[Math.round(c.wind_direction_10m/45)%8];
+      msg.textContent=`Weather at this house right now (Open-Meteo). Change it if it was different when you sprayed.`;}
+    catch(err){msg.textContent="Couldn't get the weather. Type it in.";}};}
+const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+function finishRec(v,rec){if(!rec.apps.length){delete v.rec;return;}
+  if(!rec.end&&v.date===isoDay(Date.now()))rec.end=nowHM();
+  v.rec=rec;if(!v.products)v.products=rec.apps.map(a=>a.p).join(", ");learnProducts(rec);}
+function recStatusHtml(v){if(!hasRec(v))return "";const m=recMissing(v);
+  return `<span class="x recst ${m.length?"bad":"ok"}">${m.length?`Pesticide record missing: ${esc(m.join(", "))}`:`Pesticide record complete${recApps(v).length?" · "+esc(recApps(v).map(appLine).join(" | ")):""}`} <button class="lnk" type="button" data-act="rec">${m.length?"Fill in":"Edit"}</button></span>`;}
+// Modal for filling in or fixing the record on a visit that's already logged
+function openRec(pid,vidv){const c=customers[pid],v=c&&(c.visits||[]).find(x=>x.id===vidv);if(!v)return;
+  renderProdList();const m=$("#recModal");$("#recSub").textContent=`${fullAddr(c)} · ${fmtDayW(parseDay(v.date))}`;
+  $("#recBody").innerHTML=`<div class="f"><label for="recBy">Applied by</label><select id="recBy">${optList(teamNames(),v.by||"","Not set")}</select></div>`+recEditorHtml(v)+`<div class="hint" id="recMiss"></div>`;
+  const box=$("#recBody [data-rec]");const ft=featureFor(pid),g=ft?centroid(ft.geometry):null;bindRec(box,g?g[1]:46.25,g?g[0]:-119.2);
+  const upd=()=>{const t={...v,by:$("#recBy").value,rec:readRec(box)};const ms=recMissing(t);$("#recMiss").textContent=ms.length?"Still missing: "+ms.join(", "):"Everything Washington asks for is filled in.";};
+  $("#recBody").oninput=upd;$("#recBody").onchange=upd;upd();
+  $("#recSave").onclick=()=>{const c2=customers[pid],v2=c2&&(c2.visits||[]).find(x=>x.id===vidv);if(!v2)return;v2.by=$("#recBy").value;
+    const rec=readRec(box);if(!rec.apps.length){delete v2.rec;}else{v2.rec=rec;if(!v2.products)v2.products=rec.apps.map(a=>a.p).join(", ");learnProducts(rec);}
+    persist();m.hidden=true;if(selected===pid)select(pid);if(view==="rec")renderRec();if(view==="week")renderWeek();toast(recMissing(v2).length?"Saved. Some details still missing.":"Pesticide record saved");};
+  m.hidden=false;setTimeout(()=>{const f=box.querySelector('[data-a="p"]');f&&!f.value&&f.focus();},40);}
+
+/* Records panel: everything applied in a date range, what's incomplete, CSV and PDF for an audit */
+let recF={from:"",to:"",who:"",bad:false};
+function recRows(f){const out=[];Object.entries(customers).forEach(([pid,c])=>(c.visits||[]).forEach(v=>{if(!hasRec(v))return;if(f.from&&v.date<f.from)return;if(f.to&&v.date>f.to)return;if(f.who&&v.by!==f.who)return;if(f.pid&&pid!==f.pid)return;
+  const miss=recMissing(v);if(f.bad&&!miss.length)return;out.push({pid,c,v,miss});}));return out.sort((a,b)=>b.v.date.localeCompare(a.v.date)||(b.v.rec&&b.v.rec.start||"").localeCompare(a.v.rec&&a.v.rec.start||""));}
+function renderRec(){const body=$("#recPanel");body.replaceChildren();const y=new Date().getFullYear();
+  if(!recF.from)recF.from=y+"-01-01";if(!recF.to)recF.to=isoDay(Date.now());
+  const rows=recRows({...recF,bad:false}),bad=rows.filter(r=>r.miss.length),shown=recF.bad?bad:rows,b=bizX();
+  const top=document.createElement("div");top.style.cssText="display:flex;flex-direction:column;gap:10px";
+  top.innerHTML=`<div class="two"><div class="f"><label for="recFrom">From</label><input type="date" id="recFrom" value="${esc(recF.from)}"></div><div class="f"><label for="recTo">To</label><input type="date" id="recTo" value="${esc(recF.to)}"></div></div>
+    <div class="chips"><select class="mini" id="recWho">${`<option value="">Everyone</option>`+teamNames().map(n=>`<option${n===recF.who?" selected":""}>${esc(n)}</option>`).join("")}</select>
+    <button class="chip" type="button" id="recBad" aria-pressed="${recF.bad}">Missing details${bad.length?` <span class="n">${bad.length}</span>`:""}</button></div>
+    <div class="stats"><div class="stat"><div class="k">Treatments</div><div class="v">${rows.reduce((s,r)=>s+Math.max(1,recApps(r.v).length),0)}</div></div><div class="stat ${bad.length?"bad":"good"}"><div class="k">Visits missing details</div><div class="v">${bad.length}</div></div></div>
+    ${!b.addr||!teamNames().some(n=>licOf(n).no)?`<div class="empty" style="text-align:left">Add your business address and each applicator's license # in <button class="lnk" type="button" id="recSet">Settings</button>. Washington wants them on every record.</div>`:""}
+    <div class="btns" style="margin:0"><button class="btn" type="button" id="recCsv">Download spreadsheet (CSV)</button><button class="btn sec2" type="button" id="recPdf">PDF report</button></div>
+    <p class="hint" style="margin:0">Washington requires a record the same day you apply, kept for 7 years, and a copy for a customer who asks in writing. Download the spreadsheet at the end of each year and keep it with your files.</p>`;
+  body.appendChild(top);
+  const ch=()=>{recF.from=$("#recFrom").value;recF.to=$("#recTo").value;recF.who=$("#recWho").value;renderRec();};
+  $("#recFrom").onchange=ch;$("#recTo").onchange=ch;$("#recWho").onchange=ch;$("#recBad").onclick=()=>{recF.bad=!recF.bad;renderRec();};
+  const rs=$("#recSet");if(rs)rs.onclick=()=>{openDrawer("settings");setTimeout(()=>{const e=$("#bizAddr");e&&(e.scrollIntoView({block:"center"}),e.focus());},80);};
+  $("#recCsv").onclick=()=>{if(!rows.length){toast("No pesticide records in these dates");return;}dl(recCsv(rows),"text/csv",`pesticide-records-${recF.from}-to-${recF.to}.csv`);};
+  $("#recPdf").onclick=()=>{if(!rows.length){toast("No pesticide records in these dates");return;}sharePdf(recPdf(rows,`${fmtDay(parseDay(recF.from))} to ${fmtDay(parseDay(recF.to))}`),`pesticide-records-${recF.from}-to-${recF.to}.pdf`,"Pesticide application records");};
+  const g=document.createElement("div");g.className="grp";g.textContent=recF.bad?`Missing details · ${bad.length}`:`Visits · ${rows.length}`;body.appendChild(g);
+  if(!shown.length){const e=document.createElement("div");e.className="empty";e.innerHTML=recF.bad?"<b>Every record is complete.</b>":"No pesticide records in these dates yet. Fill in the <b>Pesticide application record</b> part when you log a visit.";body.appendChild(e);return;}
+  const ul=document.createElement("ul");ul.className="rows";body.appendChild(ul);
+  shown.slice(0,300).forEach(({pid,v,miss})=>{const li=custRow(pid,`<span class="pill ${miss.length?"p-over":"p-ok"}">${miss.length?"Incomplete":"Complete"}</span>`,
+    `<span class="tags"><span class="tg">${esc(fmtDayW(parseDay(v.date)))}${v.rec&&v.rec.start?" "+esc(v.rec.start):""}${v.by?" · "+esc(v.by):""}</span>${recApps(v).map(a=>`<span class="tg">${esc(a.p)}</span>`).join("")||`<span class="tg">${esc(v.products)}</span>`}</span>
+    ${miss.length?`<span class="hint" style="grid-column:1/-1;margin:0;color:#b42318">Missing: ${esc(miss.join(", "))}</span>`:""}<span class="act"><button class="btn ${miss.length?"":"sec2"}" type="button" data-fix>${miss.length?"Fill in":"View"}</button></span>`);
+    li.querySelector("[data-fix]").onclick=()=>openRec(pid,v.id);ul.appendChild(li);});
+  if(shown.length>300){const p=document.createElement("p");p.className="hint";p.textContent=`Showing the newest 300 of ${shown.length}. The spreadsheet and PDF include all of them.`;body.appendChild(p);}}
+const csvCell=s=>{s=String(s??"");return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
+function recCsv(rows){const b=bizX(),bz=biz();
+  const H=["Date","Start time","Stop time","Customer name","Customer address","Location treated","Applicator","Applicator license #","Vehicle plate","Firm","Firm address","Firm phone","Firm license #","Product","EPA reg. #","Where applied","Site treated","Pests","Total amount","Amount unit","Concentration","Area treated","Area unit","Rate","Acres treated","Wind mph","Wind from","Temperature F","Notes","Record complete","Missing"];
+  const L=[H.join(",")];
+  rows.slice().reverse().forEach(({c,v,miss})=>{const r=v.rec||{},lic=licOf(v.by),apps=recApps(v).length?recApps(v):[{p:v.products}];
+    apps.forEach(a=>L.push([v.date,r.start,r.end,c.name,fullAddr(c),fullAddr(c),v.by,lic.no,r.plate||lic.plate,bz.name,b.addr,bz.phone,b.firmLic,a.p,a.epa,HOW[a.how]||"",a.site,a.pests,a.amt,a.amt?a.unit:"",a.conc,a.area,a.area?(a.areaU||"sq ft"):"",rate1000(a),acresOf(a),
+      (a.how||"outdoor")==="outdoor"?r.wind:"n/a",(a.how||"outdoor")==="outdoor"?r.dir:"n/a",(a.how||"outdoor")==="outdoor"?r.temp:"n/a",v.notes,miss.length?"No":"Yes",miss.join("; ")].map(csvCell).join(",")));});
+  return "\ufeff"+L.join("\r\n");}
+function recPdf(rows,range,forCust){const d=new PDFDoc(true),b=bizX(),bz=biz();let y=40;
+  d.text(36,y,(forCust?"Pesticide application records for "+(forCust.name||fullAddr(forCust)):"Pesticide application records"),{size:15,bold:true});
+  d.text(756,y,range,{size:10,align:"right",color:[0.35,0.4,0.45]});y+=16;
+  d.text(36,y,[bz.name,b.addr,bz.phone,b.firmLic?"License "+b.firmLic:""].filter(Boolean).join(" · "),{size:9,color:[0.35,0.4,0.45]});y+=14;
+  const cols=[{t:"Date / time",w:70},{t:"Customer and location",w:120},{t:"Applicator",w:80},{t:"Product / EPA reg. #",w:115},{t:"Amount / concentration",w:95},{t:"Area / site",w:95},{t:"Pests",w:65},{t:"Weather",w:80}];
+  const out=[];rows.slice().reverse().forEach(({c,v,miss})=>{const r=v.rec||{},lic=licOf(v.by),apps=recApps(v).length?recApps(v):[{p:v.products}];
+    apps.forEach((a,i)=>out.push({fill:miss.length?[1,0.95,0.95]:null,cells:[i?"":`${v.date}\n${[r.start,r.end].filter(Boolean).join("-")}`,i?"":`${c.name||""}\n${fullAddr(c)}`,i?"":`${v.by||"Not set"}\nLic. ${lic.no||"?"}\nPlate ${r.plate||lic.plate||"?"}`,
+      `${a.p||""}\nEPA ${a.epa||"?"}`,[a.amt?`${a.amt} ${a.unit||""}`:"",a.conc,rate1000(a)].filter(Boolean).join("\n"),[a.area?`${num(a.area)} ${a.areaU||"sq ft"}`:"",a.site].filter(Boolean).join("\n"),a.pests||"",
+      (a.how||"outdoor")!=="outdoor"?HOW[a.how]:(r.wind!==undefined&&r.wind!==""?`${r.wind} mph ${r.dir||""}\n${r.temp}°F`:"?")]}));});
+  y=d.table(36,y+6,cols,out,{size:8});
+  const nb=rows.filter(r=>r.miss.length).length;if(nb){if(y>560){d.addPage();y=40;}d.text(36,y+14,`${nb} visit${nb>1?"s are":" is"} missing details (shaded).`,{size:8.5,color:[0.7,0.14,0.1]});}
+  d.footer(`Made ${new Date().toLocaleDateString()} from the Prestige map. Kept per WAC 16-228-1320.`);return d.blob();}
+
+/* ---------- Invoices and past-due ---------- */
+const dueOf=v=>addDays(parseDay(v.date),termsDays());
+function daysLate(c){const un=(c.visits||[]).filter(v=>!v.paid&&+v.price>0);if(!un.length)return 0;return Math.max(0,...un.map(v=>Math.round((today()-dueOf(v))/DAY)));}
+const isLate=c=>daysLate(c)>=30;
+const fmtLong=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+const invNo=vs=>"INV-"+(vs.length===1?vs[0].date.replace(/-/g,"").slice(2)+"-"+vs[0].id.slice(-4).toUpperCase():isoDay(Date.now()).replace(/-/g,"").slice(2)+"-"+vs.map(v=>v.id.slice(-2)).join("").slice(-4).toUpperCase());
+function invoicePdf(pid,vs){const c=customers[pid],b=bizX(),bz=biz(),d=new PDFDoc(false);const no=invNo(vs),on=Date.now();
+  const due=vs.every(v=>v.paid)?null:Math.min(...vs.filter(v=>!v.paid).map(dueOf)),late=due?Math.round((today()-due)/DAY):0;
+  const grey=[0.4,0.45,0.5];let y=56;
+  d.text(48,y,bz.name,{size:20,bold:true});d.text(564,y,"INVOICE",{size:20,bold:true,align:"right",color:[0.12,0.37,0.84]});y+=16;
+  let ly=y;[b.addr,bz.phone,b.email,b.firmLic?"WA license "+b.firmLic:""].filter(Boolean).forEach(t=>{d.text(48,ly,t,{size:9.5,color:grey});ly+=13;});
+  let ry=y;[["Invoice #",no],["Date",fmtLong(on)],["Due",due?(termsDays()?fmtLong(due):"On receipt"):"Paid"]].forEach(([k,val])=>{d.text(470,ry,k,{size:9.5,color:grey,align:"right"});d.text(564,ry,val,{size:9.5,bold:true,align:"right"});ry+=13;});
+  if(late>=1){d.rect(436,ry-2,128,18,[0.99,0.91,0.91]);d.text(500,ry+11,`PAST DUE · ${late} day${late>1?"s":""}`,{size:9.5,bold:true,align:"center",color:[0.7,0.14,0.1]});ry+=20;}
+  y=Math.max(ly,ry)+18;d.line(48,y,564,y);y+=20;
+  d.text(48,y,"BILL TO",{size:8.5,bold:true,color:grey});d.text(320,y,"SERVICE ADDRESS",{size:8.5,bold:true,color:grey});y+=14;
+  let by2=y;[c.name||"",...(c.group&&groups[c.group]?[groups[c.group].name]:[]),c.phone,c.email].filter(Boolean).forEach(t=>{d.text(48,by2,t,{size:10.5});by2+=14;});
+  d.text(320,y,titleCase(c.info.address||""),{size:10.5});d.text(320,y+14,cityName(c)==="Other"?"":cityName(c)+", WA",{size:10.5});
+  y=Math.max(by2,y+28)+16;
+  const cols=[{t:"DATE",w:70},{t:"DESCRIPTION",w:296},{t:"TECH",w:80},{t:"AMOUNT",w:70,align:"right"}];
+  const plan=(PLANS[c.plan]||{}).days?` (${PLANS[c.plan].label.toLowerCase()} plan)`:"";
+  y=d.table(48,y,cols,vs.slice().sort((a,b2)=>a.date.localeCompare(b2.date)).map(v=>({cells:[fmtDay(parseDay(v.date)),"Pest control service"+plan+(recApps(v).length?"\nApplied: "+recApps(v).map(a=>a.p+(a.epa?" (EPA "+a.epa+")":"")).join(", "):v.products?"\nApplied: "+v.products:"")+(v.paid?"\nPaid, thank you":""),v.by||"",money2(v.price)]})),{size:9.5,top:56});
+  const total=vs.reduce((s,v)=>s+(+v.price||0),0),paid=vs.filter(v=>v.paid).reduce((s,v)=>s+(+v.price||0),0),other=owedOf(c)-vs.filter(v=>!v.paid).reduce((s,v)=>s+(+v.price||0),0);
+  y+=16;const tl=(k,val,o)=>{d.text(480,y,k,{size:10,align:"right",color:grey,...(o||{})});d.text(564,y,val,{size:10,align:"right",...(o||{})});y+=15;};
+  tl("Total",money2(total));if(paid)tl("Paid",`-${money2(paid)}`);d.line(380,y-6,564,y-6);y+=10;tl("Balance due",money2(total-paid),{bold:true,size:12});
+  if(other>0)tl("Other unpaid visits",money2(other),{size:9});
+  y+=16;if(total-paid>0){d.text(48,y,"HOW TO PAY",{size:8.5,bold:true,color:grey});y+=15;
+    if(bz.payLink){d.text(48,y,"Pay by card: ",{size:10});d.text(48+d.width("Pay by card: ",10),y,bz.payLink,{size:10,color:[0.12,0.37,0.84],link:bz.payLink});y+=14;}
+    d.text(48,y,[`We also take ${PAY.filter(p=>p!=="Invoice").join(", ")}.`,`Checks payable to ${bz.name}.`].join(" "),{size:10});y+=14;}
+  d.text(306,740,`Thank you for choosing ${bz.name}!`+(bz.phone?` Questions? Call or text ${bz.phone}.`:""),{size:9.5,align:"center",color:grey});
+  return{blob:d.blob(),no,total:total-paid,due,late};}
+function invoiceText(pid,inv){const c=customers[pid],bz=biz();
+  return `Hi ${firstName(c)}, here is invoice ${inv.no} from ${bz.name} for ${money2(inv.total)}${inv.due?(inv.late>0?`, which is ${inv.late} day${inv.late>1?"s":""} past due`:termsDays()?`, due ${fmtDay(inv.due)}`:", due on receipt"):""}.`+(bz.payLink?` You can pay by card here: ${bz.payLink}`:"")+" Thank you!";}
+function openInvoice(pid,ids){const c=customers[pid];if(!c)return;let vs=(c.visits||[]).filter(v=>ids?ids.includes(v.id):(!v.paid&&+v.price>0));
+  if(!vs.length){toast("No unpaid visits with a price to invoice");return;}
+  if(vs.some(v=>!(+v.price>0))){toast("Add a price to the visit first");return;}
+  const inv=invoicePdf(pid,vs),name=`${biz().name.replace(/[^\w]+/g,"-")}-${inv.no}.pdf`;
+  const mark=()=>{const c2=customers[pid];(c2.visits||[]).forEach(v=>{if(vs.some(x=>x.id===v.id)&&!v.inv)v.inv={no:inv.no,on:isoDay(Date.now())};});persist();if(selected===pid)select(pid);if(view==="pay")renderPay();};
+  const extra=[{label:canSharePdf()?"Share PDF":"Download PDF",fn:async()=>{await sharePdf(inv.blob,name,"Invoice "+inv.no);mark();}}];
+  if(canSharePdf())extra.push({label:"Download",fn:()=>{dlBlob(inv.blob,name);mark();}});
+  openMsg(`Invoice ${inv.no}`,`${fullAddr(c)} · ${money2(inv.total)}${inv.late>0?` · ${inv.late} days past due`:""}`,invoiceText(pid,inv),c,{subject:`Invoice ${inv.no} from ${biz().name}`,extra,onSend:mark});
+  $("#msgSub").insertAdjacentHTML("beforeend",`<br><span class="hint">Text or email the message, then attach the PDF (Share PDF on a phone sends the file directly).</span>`);}
+// Payments panel block: customers 30+ days past due, oldest first
+function renderLate(body){const late=Object.entries(customers).map(([pid,c])=>({pid,c,d:daysLate(c),owed:owedOf(c)})).filter(x=>x.d>=30).sort((a,b)=>b.d-a.d);
+  const box=document.createElement("div");
+  if(!late.length){box.innerHTML=`<p class="hint" style="margin:0 0 4px">Nobody is 30 or more days past due.${termsDays()?` Invoices are due ${termsDays()} days after the visit.`:" Invoices are due on receipt."}</p>`;body.appendChild(box);return;}
+  const g=document.createElement("div");g.className="grp";g.style.color="#b42318";g.textContent=`30+ days past due · ${late.length} · ${money2(late.reduce((s,x)=>s+x.owed,0))}`;box.appendChild(g);
+  const ul=document.createElement("ul");ul.className="rows";box.appendChild(ul);
+  late.forEach(x=>{const li=custRow(x.pid,`<span class="amt" style="color:#b42318">${esc(money2(x.owed))}</span>`,`<span class="tags"><span class="tg owe">${x.d} days past due</span>${x.c.pay?`<span class="tg">${esc(x.c.pay)}</span>`:""}</span>
+    <span class="act"><button class="btn" type="button" data-inv>Invoice</button>${x.c.phone?`<button class="btn sec2" type="button" data-bal>Text balance</button>`:""}</span>`);
+    li.querySelector("[data-inv]").onclick=()=>openInvoice(x.pid);const bb=li.querySelector("[data-bal]");if(bb)bb.onclick=()=>showBalance(x.pid);ul.appendChild(li);});
+  body.appendChild(box);}
+
+/* ---------- Weekly owner summary (Monday view) ---------- */
+const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);const k=(d.getDay()+6)%7;return addDays(d.getTime(),-k);};
+let weekOff=-1;
+function weekData(off){const s=addDays(weekStart(Date.now()),7*off),e=addDays(s,7),S=isoDay(s),E=isoDay(e);
+  const all=Object.entries(customers).map(([pid,c])=>({pid,c}));const vs=all.flatMap(x=>(x.c.visits||[]).map(v=>({...v,pid:x.pid})));
+  const inW=vs.filter(v=>v.date>=S&&v.date<E);
+  const billed=inW.reduce((s2,v)=>s2+(+v.price||0),0);
+  const collected=vs.filter(v=>v.paid&&+v.price>0&&(v.paidOn||v.date)>=S&&(v.paidOn||v.date)<E).reduce((s2,v)=>s2+(+v.price),0);
+  const first={};vs.forEach(v=>{if(!first[v.pid]||v.date<first[v.pid])first[v.pid]=v.date;});
+  const fresh=Object.values(first).filter(d=>d>=S&&d<E).length;
+  const by={};inW.forEach(v=>{const k=v.by||"Not set";by[k]=by[k]||{n:0,b:0};by[k].n++;by[k].b+=+v.price||0;});
+  const behind=all.map(x=>({...x,st:statusOf(x.c)})).filter(x=>x.st.key==="over"||x.c.urgent).sort((a,b)=>(b.c.urgent?1:0)-(a.c.urgent?1:0)||(a.st.next||0)-(b.st.next||0));
+  const behindBy={};behind.forEach(x=>{const k=x.c.tech||"Nobody assigned";behindBy[k]=(behindBy[k]||0)+1;});
+  const owing=all.map(x=>({...x,owed:owedOf(x.c),d:daysLate(x.c)})).filter(x=>x.owed>0).sort((a,b)=>b.d-a.d||b.owed-a.owed);
+  const ahead=all.filter(x=>{const st=statusOf(x.c);return st.next&&st.next>=addDays(Date.now(),0)&&st.next<addDays(weekStart(Date.now()),7);}).length;
+  const recBad=recRows({from:S,to:isoDay(e-DAY)}).filter(r=>r.miss.length);
+  return{s,e,inW,billed,collected,fresh,by,behind,behindBy,owing,owed:owing.reduce((t,x)=>t+x.owed,0),late:owing.filter(x=>x.d>=30),ahead,recBad};}
+function weekLabel(w){return `${fmtDay(w.s)} – ${fmtDay(w.e-DAY)}`;}
+const delta=(a,b)=>!b?"":` (${a>=b?"+":"-"}${Math.abs(Math.round((a-b)/b*100))}% vs week before)`;
+function renderWeek(){const body=$("#weekBody");body.replaceChildren();const w=weekData(weekOff),p=weekData(weekOff-1);
+  const nav=document.createElement("div");nav.className="chips";nav.style.alignItems="center";
+  nav.innerHTML=`<button class="chip" type="button" data-w="-1">‹ Earlier</button><b style="flex:1;text-align:center;font-size:14px">${weekOff===0?"This week so far":weekOff===-1?"Last week":"Week of "+esc(fmtDay(w.s))}<br><small style="font-weight:500;color:var(--ink-3)">${esc(weekLabel(w))}</small></b><button class="chip" type="button" data-w="1"${weekOff>=0?" disabled":""}>Later ›</button>`;
+  nav.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{weekOff=Math.min(0,weekOff+ +b.dataset.w);renderWeek();});body.appendChild(nav);
+  const st=document.createElement("div");st.className="stats";
+  st.innerHTML=`<div class="stat"><div class="k">Revenue (billed)</div><div class="v">${money2(w.billed)}</div><div class="k">${esc(delta(w.billed,p.billed))}</div></div>
+    <div class="stat good"><div class="k">Collected</div><div class="v">${money2(w.collected)}</div></div>
+    <div class="stat"><div class="k">Jobs done</div><div class="v">${w.inW.length}</div><div class="k">${esc(delta(w.inW.length,p.inW.length))}${w.fresh?` · ${w.fresh} new customer${w.fresh>1?"s":""}`:""}</div></div>
+    <div class="stat ${w.owed?"bad":"good"}"><div class="k">Unpaid balances</div><div class="v">${money2(w.owed)}</div>${w.late.length?`<div class="k">${w.late.length} customer${w.late.length>1?"s":""} 30+ days late</div>`:""}</div>`;
+  body.appendChild(st);
+  const btns=document.createElement("div");btns.className="btns";btns.innerHTML=`<button class="btn sec2" type="button" id="wkPdf">${canSharePdf()?"Share":"Download"} PDF</button><button class="btn sec2" type="button" id="wkMail">Email it to me</button><button class="btn sec2" type="button" id="wkCopy">Copy</button>`;body.appendChild(btns);
+  $("#wkPdf").onclick=()=>sharePdf(weekPdf(w,p),`weekly-summary-${isoDay(w.s)}.pdf`,"Weekly summary");
+  $("#wkMail").onclick=()=>{location.href="mailto:"+encodeURIComponent(bizX().email||"")+"?subject="+encodeURIComponent(`${biz().name} weekly summary, ${weekLabel(w)}`)+"&body="+encodeURIComponent(weekText(w,p));};
+  $("#wkCopy").onclick=async()=>{try{await navigator.clipboard.writeText(weekText(w,p));toast("Copied");}catch(e){toast("Couldn't copy");}};
+  const sec=(t,html)=>{const g=document.createElement("div");g.className="grp";g.textContent=t;body.appendChild(g);if(typeof html==="string"){const d=document.createElement("div");d.innerHTML=html;body.appendChild(d);return d;}body.appendChild(html);return html;};
+  const people=Object.entries(w.by).sort((a,b)=>b[1].n-a[1].n);
+  sec("Jobs by person",people.length?`<div class="kv"><span class="h">Who</span><span class="h">Jobs</span><span class="h">Billed</span>${people.map(([k,v])=>`<span>${esc(k)}</span><span>${v.n}</span><span>${esc(money2(v.b))}</span>`).join("")}</div>`:`<p class="hint" style="margin:0">No visits logged this week.</p>`);
+  const bb=Object.entries(w.behindBy).sort((a,b)=>b[1]-a[1]);
+  const bh=sec(`Who's behind · ${w.behind.length} overdue or urgent`,document.createElement("div"));
+  if(!w.behind.length)bh.innerHTML=`<p class="hint" style="margin:0">Nobody is overdue. Nice.</p>`;
+  else{bh.innerHTML=`<div class="chips" style="margin-bottom:6px">${bb.map(([k,n])=>`<span class="tg${k==="Nobody assigned"?" owe":""}">${esc(k)}: ${n}</span>`).join("")}</div>`;const ul=document.createElement("ul");ul.className="rows";bh.appendChild(ul);
+    w.behind.slice(0,12).forEach(x=>ul.appendChild(custRow(x.pid,x.c.urgent?`<span class="pill p-urg">Urgent</span>`:`<span class="pill p-over">${esc(x.st.label)}</span>`,"")));
+    if(w.behind.length>12){const m=document.createElement("button");m.className="lnk";m.type="button";m.textContent=`See all ${w.behind.length} in Coming up`;m.onclick=()=>openDrawer("sched");bh.appendChild(m);}}
+  const ow=sec(`Unpaid balances · ${w.owing.length}`,document.createElement("div"));
+  if(!w.owing.length)ow.innerHTML=`<p class="hint" style="margin:0">Everyone is paid up.</p>`;
+  else{const ul=document.createElement("ul");ul.className="rows";ow.appendChild(ul);w.owing.slice(0,12).forEach(x=>{const li=custRow(x.pid,`<span class="amt" style="color:#b42318">${esc(money2(x.owed))}</span>`,`<span class="tags">${x.d>=30?`<span class="tg owe">${x.d} days past due</span>`:x.d>0?`<span class="tg">${x.d} days past due</span>`:`<span class="tg">Not due yet</span>`}</span><span class="act"><button class="btn sec2" type="button" data-inv>Invoice</button></span>`);
+    li.querySelector("[data-inv]").onclick=()=>openInvoice(x.pid);ul.appendChild(li);});
+    if(w.owing.length>12){const m=document.createElement("button");m.className="lnk";m.type="button";m.textContent=`See all in Payments`;m.onclick=()=>openDrawer("pay");ow.appendChild(m);}}
+  sec("Also",`<p class="hint" style="margin:0;font-size:13px;color:var(--ink-2)">${w.ahead} stop${w.ahead===1?"":"s"} due the rest of this week.${w.recBad.length?` <b style="color:#b42318">${w.recBad.length} pesticide record${w.recBad.length>1?"s":""} from this week ${w.recBad.length>1?"are":"is"} missing details.</b> <button class="lnk" type="button" id="wkRec">Fix them</button>`:" All pesticide records from this week are complete."}</p>`);
+  const wr=$("#wkRec");if(wr)wr.onclick=()=>{recF={from:isoDay(w.s),to:isoDay(w.e-DAY),who:"",bad:true};openDrawer("rec");};
+  LS.set("tcpm.weekSeen",isoDay(weekStart(Date.now())));}
+function weekText(w,p){const L=[`${biz().name} weekly summary`,weekLabel(w),"",
+  `Revenue billed: ${money2(w.billed)}${delta(w.billed,p.billed)}`,`Collected: ${money2(w.collected)}`,`Jobs done: ${w.inW.length}${w.fresh?` (${w.fresh} new customer${w.fresh>1?"s":""})`:""}`,`Unpaid balances: ${money2(w.owed)} across ${w.owing.length} customer${w.owing.length===1?"":"s"}${w.late.length?`, ${w.late.length} are 30+ days past due`:""}`,""];
+  const people=Object.entries(w.by);if(people.length){L.push("Jobs by person:");people.forEach(([k,v])=>L.push(`- ${k}: ${v.n} jobs, ${money2(v.b)}`));L.push("");}
+  L.push(`Behind: ${w.behind.length} overdue or urgent`);Object.entries(w.behindBy).forEach(([k,n])=>L.push(`- ${k}: ${n}`));
+  w.behind.slice(0,10).forEach(x=>L.push(`  ${titleCase(x.c.info.address||"")}${x.c.name?" ("+x.c.name+")":""}: ${x.c.urgent?"urgent":x.st.label}`));
+  if(w.late.length){L.push("","30+ days past due:");w.late.forEach(x=>L.push(`- ${x.c.name||titleCase(x.c.info.address||"")}: ${money2(x.owed)}, ${x.d} days`));}
+  if(w.recBad.length)L.push("",`${w.recBad.length} pesticide record(s) missing details.`);
+  return L.join("\n");}
+function weekPdf(w,p){const d=new PDFDoc(false),grey=[0.4,0.45,0.5];let y=56;
+  d.text(48,y,`${biz().name} weekly summary`,{size:18,bold:true});y+=16;d.text(48,y,weekLabel(w),{size:10,color:grey});y+=22;
+  const stats=[["Revenue billed",money2(w.billed),delta(w.billed,p.billed)],["Collected",money2(w.collected),""],["Jobs done",String(w.inW.length),w.fresh?`${w.fresh} new customers`:""],["Unpaid",money2(w.owed),w.late.length?`${w.late.length} 30+ days late`:""]];
+  stats.forEach((s,i)=>{const x=48+i*130;d.rect(x,y,122,52,[0.95,0.96,0.97]);d.text(x+8,y+14,s[0],{size:8.5,color:grey});d.text(x+8,y+33,s[1],{size:15,bold:true});if(s[2])d.text(x+8,y+46,s[2].replace(/^ \(|\)$/g,""),{size:7.5,color:grey});});y+=72;
+  const people=Object.entries(w.by).sort((a,b)=>b[1].n-a[1].n);
+  if(people.length){d.text(48,y,"Jobs by person",{size:11,bold:true});y=d.table(48,y+6,[{t:"Who",w:300},{t:"Jobs",w:100,align:"right"},{t:"Billed",w:116,align:"right"}],people.map(([k,v])=>({cells:[k,String(v.n),money2(v.b)]})),{size:9.5})+20;}
+  d.text(48,y,`Who's behind (${w.behind.length})`,{size:11,bold:true});
+  if(w.behind.length)y=d.table(48,y+6,[{t:"Address",w:200},{t:"Customer",w:130},{t:"Assigned",w:96},{t:"Status",w:90}],w.behind.slice(0,25).map(x=>({cells:[titleCase(x.c.info.address||""),x.c.name||"",x.c.tech||"Nobody",x.c.urgent?"Urgent":x.st.label]})),{size:9})+20;else y+=20;
+  if(y>640){d.addPage();y=56;}
+  d.text(48,y,`Unpaid balances (${w.owing.length})`,{size:11,bold:true});
+  if(w.owing.length)y=d.table(48,y+6,[{t:"Customer",w:230},{t:"Phone",w:110},{t:"Owes",w:86,align:"right"},{t:"Past due",w:90,align:"right"}],w.owing.slice(0,30).map(x=>({fill:x.d>=30?[1,0.95,0.95]:null,cells:[x.c.name||titleCase(x.c.info.address||""),x.c.phone||"",money2(x.owed),x.d>0?x.d+" days":"Not yet"]})),{size:9,top:56})+20;
+  d.footer(`Made ${new Date().toLocaleDateString()} from the Prestige map.`);return d.blob();}
 
 /* ---------- Sections ---------- */
 const SECTIONS=[
@@ -1504,13 +1883,13 @@ function renderData(){
 }
 
 /* ---------- Drawer + hide UI ---------- */
-const VIEWS={list:["#vList","#dList"],sched:["#vSched","#dSched"],team:["#vTeam","#dTeam"],pay:["#vPay","#dPay"],leads:["#vLeads","#dLeads"],groups:["#vGroups","#dGroups"],sections:["#vSections","#dSections"],route:["#vRoute","#dRoute"],data:["#vData","#dData"],settings:["#vSettings","#dSettings"]};
+const VIEWS={list:["#vList","#dList"],sched:["#vSched","#dSched"],team:["#vTeam","#dTeam"],pay:["#vPay","#dPay"],leads:["#vLeads","#dLeads"],week:["#vWeek","#dWeek"],rec:["#vRec","#dRec"],groups:["#vGroups","#dGroups"],sections:["#vSections","#dSections"],route:["#vRoute","#dRoute"],data:["#vData","#dData"],settings:["#vSettings","#dSettings"]};
 let view=LS.get("tcpm.drawer","list");
 function openDrawer(v,toggle){
   if(toggle&&v===view&&!document.body.classList.contains("drawer-closed")){document.body.classList.add("drawer-closed");$(VIEWS[v][1]).setAttribute("aria-pressed","false");LS.set("tcpm.drawer","");return;}
   view=v;document.body.classList.remove("drawer-closed");
   Object.entries(VIEWS).forEach(([k,[pane,btn]])=>{$(pane).hidden=k!==v;$(btn).setAttribute("aria-pressed",String(k===v));});
-  if(v==="sched")renderSched();if(v==="team")renderTeam();if(v==="pay")renderPay();if(v==="leads")renderLeads();if(v==="sections")renderSections();if(v==="route")renderRoute();if(v==="groups")renderGroups();if(v==="data")renderData();if(v==="settings")persist();
+  if(v==="sched")renderSched();if(v==="team")renderTeam();if(v==="pay")renderPay();if(v==="leads")renderLeads();if(v==="week")renderWeek();if(v==="rec")renderRec();if(v==="sections")renderSections();if(v==="route")renderRoute();if(v==="groups")renderGroups();if(v==="data")renderData();if(v==="settings")persist();
   LS.set("tcpm.drawer",v);
 }
 Object.entries(VIEWS).forEach(([k,[,btn]])=>$(btn).onclick=()=>openDrawer(k,true));
@@ -2425,6 +2804,27 @@ $("#bizSave").onclick=()=>{const u=s=>{s=s.trim();return s&&!/^https?:\/\//i.tes
   groups[BIZ]={...(groups[BIZ]||{}),name:$("#bizName").value.trim()||BIZ_DEF.name,phone:$("#bizPhone").value.trim(),payLink:u($("#bizPay").value),reviewLink:u($("#bizReview").value),remind:$("#bizRemind").value.trim()||BIZ_DEF.remind,reviewTxt:$("#bizReviewTxt").value.trim()||BIZ_DEF.reviewTxt};
   saveGroups();renderBiz();toast("Saved");};
 renderBiz();
+/* ---------- Settings: licenses, vehicle plates, products, invoice details ---------- */
+function renderLic(){const b=bizX();$("#bizAddr").value=b.addr||"";$("#bizEmail").value=b.email||"";$("#bizTerms").value=String(b.terms||0);$("#bizFirmLic").value=b.firmLic||"";
+  $("#licRows").innerHTML=teamNames().map(n=>`<div class="lic" data-n="${esc(n)}"><b>${esc(n)}</b><input type="text" data-k="no" value="${esc(licOf(n).no||"")}" placeholder="License #" aria-label="${esc(n)} license number"><input type="text" data-k="plate" value="${esc(licOf(n).plate||"")}" placeholder="Vehicle plate" aria-label="${esc(n)} vehicle plate"></div>`).join("");
+  $("#prodRows").innerHTML=prodLib().map((p,i)=>`<div class="lic prod" data-i="${i}"><input type="text" data-k="n" value="${esc(p.n)}" aria-label="Product"><input type="text" data-k="epa" value="${esc(p.epa||"")}" placeholder="EPA reg. #" aria-label="EPA reg. number"><input type="text" data-k="conc" value="${esc(p.conc||"")}" placeholder="Concentration" aria-label="Concentration"><button class="lnk" type="button" data-rm style="color:var(--ink-3)">Remove</button></div>`).join("")||`<p class="hint" style="margin:0">Products you type on a visit are added here automatically.</p>`;
+  $("#prodRows").querySelectorAll("[data-rm]").forEach(b2=>b2.onclick=()=>b2.parentElement.remove());
+  renderProdList();}
+function renderProdList(){const pl=$("#prodList");if(pl)pl.innerHTML=allProds().map(p=>`<option value="${esc(p.n)}">${esc(p.epa?"EPA "+p.epa:"")}</option>`).join("");}
+$("#licSave").onclick=()=>{const lic={...(bizX().lic||{})};$("#licRows").querySelectorAll(".lic").forEach(r=>{lic[r.dataset.n]={no:r.querySelector('[data-k="no"]').value.trim(),plate:r.querySelector('[data-k="plate"]').value.trim()};});
+  const products=[...$("#prodRows").querySelectorAll(".prod")].map(r=>({n:r.querySelector('[data-k="n"]').value.trim(),epa:r.querySelector('[data-k="epa"]').value.trim(),conc:r.querySelector('[data-k="conc"]').value.trim(),unit:(prodLib()[+r.dataset.i]||{}).unit||""})).filter(p=>p.n);
+  const np=$("#prodNew").value.trim();if(np&&!products.some(p=>p.n.toLowerCase()===np.toLowerCase()))products.push({n:np,epa:$("#prodNewEpa").value.trim(),conc:$("#prodNewConc").value.trim(),unit:""});
+  $("#prodNew").value=$("#prodNewEpa").value=$("#prodNewConc").value="";
+  saveBizX({addr:$("#bizAddr").value.trim(),email:$("#bizEmail").value.trim(),terms:+$("#bizTerms").value||0,firmLic:$("#bizFirmLic").value.trim(),lic,products:products.sort((a,b)=>a.n.localeCompare(b.n))});
+  renderLic();toast("Saved");};
+$("#siteList").innerHTML=SITES.map(s=>`<option value="${esc(s)}">`).join("");
+$("#dSettings").addEventListener("click",renderLic);
+$("#recClose").onclick=$("#recCancel").onclick=()=>{$("#recModal").hidden=true;};
+$("#recModal").addEventListener("click",e=>{if(e.target.id==="recModal")e.currentTarget.hidden=true;});
+renderLic();
+
+// Monday morning: point to the summary once per week
+setTimeout(()=>{const ws=isoDay(weekStart(Date.now()));if(new Date().getDay()===1&&LS.get("tcpm.weekSeen","")!==ws&&Object.keys(customers).length){LS.set("tcpm.weekSeen",ws);toast("Your weekly summary for last week is ready",{label:"Open it",fn:()=>{weekOff=-1;openDrawer("week");}});}},4000);
 function renderMe(){$("#meName").value=me;$("#teamList").innerHTML=teamNames().map(n=>`<option value="${esc(n)}">`).join("");}
 $("#meName").onchange=e=>{me=e.target.value.trim();LS.set("tcpm.me",me);schedWho=null;renderMe();toast(me?`This device is set to ${me}`:"Name cleared");};
 renderMe();
