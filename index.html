@@ -299,6 +299,16 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
 .sttab .bar{display:inline-block;height:6px;border-radius:3px;background:#2fa868;vertical-align:middle;margin-right:5px}
 .portalbox{background:var(--wash);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:8px}
 .portalbox .btns{margin:0}
+.tg.omw{background:#fff1d6;color:#8a5200}
+.tg.work{background:#e3f5ea;color:#1c7a47}
+.tg.season{background:#efe9fb;color:#5b3aa8}
+.jobbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--wash);border-radius:8px;padding:8px 10px;margin:2px 0 8px}
+.jobbar>b{font-size:13px;margin-right:auto}
+.jobbar .btn{padding:6px 10px;font-size:12.5px}
+.tlog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.tlog li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--rule);padding:4px 0}
+.tlog li span:last-child{color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.seasrow{display:grid;grid-template-columns:62px 92px 1fr;gap:6px;align-items:center;margin-bottom:6px;font-size:13px;font-weight:600}
 .visit .tools{grid-column:1/-1;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}
 .visit .tools .lnk{font-size:12px}
 .phs{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
@@ -516,8 +526,14 @@ details.recd[open]{padding-bottom:10px}
       <div class="f"><label for="bizPay">Card payment link</label><input type="url" id="bizPay" placeholder="https://square.link/u/… or https://buy.stripe.com/…"><div class="hint">Make a payment link in Square, Stripe or PayPal and paste it here. It's added to receipts and balance texts when someone owes.</div></div>
       <div class="f"><label for="bizReview">Google review link</label><input type="url" id="bizReview" placeholder="https://g.page/r/…/review"><div class="hint">In Google Business Profile, choose <b>Ask for reviews</b> and copy the link.</div></div>
       <div class="f"><label for="bizRemind">Reminder text</label><textarea id="bizRemind"></textarea></div>
-      <div class="f"><label for="bizReviewTxt">Review request text</label><textarea id="bizReviewTxt"></textarea><div class="hint">You can use {name}, {business}, {day}, {address}, {review} and {phone}.</div></div>
+      <div class="f"><label for="bizReviewTxt">Review request text</label><textarea id="bizReviewTxt"></textarea></div>
+      <div class="f"><label for="bizOmw">On my way text</label><textarea id="bizOmw"></textarea><div class="hint">Sent when someone taps <b>Heading there</b>. {tech} is their name, {eta} is "in about 15 minutes" from their phone's location.</div></div>
+      <div class="f"><label for="bizRain">Rain day text</label><textarea id="bizRain"></textarea><div class="hint">You can use {name}, {business}, {day}, {address}, {review}, {phone} and {treatment}.</div></div>
+      <div class="grp">Seasonal plans</div>
+      <p style="font-size:13px">Customers on a seasonal plan get the season's treatment. Seasonal, 4 visits a year aims each visit two weeks into the season. The treatment shows on the card, Team routes, reminders and receipts.</p>
+      <div id="seasonRows"></div>
       <div class="btns"><button class="btn" id="bizSave" type="button">Save</button></div>
+      <div id="seasonSwitch" class="btns"></div>
       <div class="grp">Licenses, products and invoices</div>
       <p style="font-size:13px">Printed on pesticide records and invoices. Shared with everyone on the customer list.</p>
       <div class="f"><label for="bizAddr">Business address</label><input type="text" id="bizAddr" placeholder="e.g. 123 Main St, Kennewick, WA 99336"></div>
@@ -706,7 +722,7 @@ let leads=LS.get("tcpm.leads",{})||{};
 // v1 stored Pasco ids with punctuation; match the new digits-only ids
 Object.keys(customers).forEach(k=>{if(k.startsWith("P-")){const nk="P-"+digits(k.slice(2));if(nk!==k){customers[nk]=customers[k];customers[nk].info.pid=nk;delete customers[k];}}});
 function persist(){const ok=LS.set(KEY,customers);const n=Object.keys(customers).length;if(typeof renderTeamSoon==="function")renderTeamSoon();$("#saved").textContent=!ok?"Couldn't save in this browser. Download a backup.":syncOn()?`${n} customers, shared with your team.`:`${n} customers saved in this browser.`;syncChanged();}
-const PLANS={once:{label:"One-time",days:0},monthly:{label:"Monthly",days:30},bimonthly:{label:"Every 2 months",days:61},quarterly:{label:"Quarterly",days:91},semiannual:{label:"Every 6 months",days:182},yearly:{label:"Yearly",days:365}};
+const PLANS={once:{label:"One-time",days:0},monthly:{label:"Monthly",days:30},bimonthly:{label:"Every 2 months",days:61},quarterly:{label:"Quarterly",days:91},semiannual:{label:"Every 6 months",days:182},yearly:{label:"Yearly",days:365},season4:{label:"Seasonal, 4 visits a year",days:91,season:true},season12:{label:"Seasonal, monthly",days:30,season:true}};
 const DAY=864e5;
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime();};
 const parseDay=s=>{if(!s)return null;const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).getTime();};
@@ -723,7 +739,8 @@ function statusOf(c){
     return{key:"ok",label:"Booked "+fmtDay(appt),next:appt,booked:true};}
   if(!last)return{key:"new",label:"New",next:null};
   if(!plan.days)return{key:"done",label:"Done",next:null};
-  const next=addDays(last,plan.days),left=Math.round((next-today())/DAY);
+  // Seasonal 4-a-year: the next season's treatment (two weeks into it), at least 45 days after the last visit
+  const next=c.plan==="season4"?Math.max(addDays(nextSeasonStart(last),SEASON_DAY),addDays(last,45)):addDays(last,plan.days),left=Math.round((next-today())/DAY);
   if(left<0)return{key:"over",label:`${-left}d overdue`,next};
   if(left<=7)return{key:"due",label:left===0?"Due today":`Due in ${left}d`,next};
   return{key:"ok",label:"Up to date",next};
@@ -749,13 +766,22 @@ function visitNotesHtml(v){const t=v.tips||[],open=openVN.has(v.id),last=t[t.len
     <div class="vnadd"><textarea data-vn placeholder="e.g. Side gate sticks, lift it. Treat the shed next time. Owner prefers a text before arriving."></textarea>
     <div class="btns"><button class="btn sec2" type="button" data-act="addnote">Save note</button></div></div></div></div>`;}
 const owedOf=c=>(c.visits||[]).filter(v=>!v.paid&&+v.price>0).reduce((s,v)=>s+(+v.price),0);
-function addVisit(pid,v){const c=customers[pid];if(v.paid&&!v.paidOn)v.paidOn=v.date;c.visits=[v,...(c.visits||[])].sort((a,b)=>b.date.localeCompare(a.date));if(!c.last||v.date>c.last)c.last=v.date;
+function addVisit(pid,v){const c=customers[pid];if(!v.treat&&isSeasonal(c)){const tr=treatFor(c,parseDay(v.date));if(tr)v.treat=tr.name+": "+tr.treat;}if(v.paid&&!v.paidOn)v.paidOn=v.date;c.visits=[v,...(c.visits||[])].sort((a,b)=>b.date.localeCompare(a.date));if(!c.last||v.date>c.last)c.last=v.date;
   if(c.appt&&v.date>=isoDay(parseDay(c.appt)-7*DAY))c.appt="";}
 
 /* ---------- Texts to customers: reminders, receipts, balances, reviews ---------- */
 const BIZ="__biz";
-const BIZ_DEF={name:"Prestige",phone:"",payLink:"",reviewLink:"",remind:"Hi {name}, this is {business}. Just a reminder that we're coming {day} for your pest control service. Reply here if that day doesn't work.",reviewTxt:"Hi {name}, thanks for having {business} out! If you were happy with the service, a quick Google review helps us a lot: {review}"};
+const BIZ_DEF={omw:"Hi {name}, this is {tech} with {business}. I'm on my way for your pest control service and should be there {eta}. See you soon!",rain:"Hi {name}, this is {business}. Rain is in the forecast, so we've moved your pest control service to {day}. Reply here if that day doesn't work for you.",name:"Prestige",phone:"",payLink:"",reviewLink:"",remind:"Hi {name}, this is {business}. Just a reminder that we're coming {day} for your pest control service. Reply here if that day doesn't work.",reviewTxt:"Hi {name}, thanks for having {business} out! If you were happy with the service, a quick Google review helps us a lot: {review}"};
 function biz(){const b=(typeof groups!=="undefined"&&groups[BIZ])||{};const o={...BIZ_DEF};Object.keys(BIZ_DEF).forEach(k=>{if(b[k])o[k]=b[k];});return o;}
+/* Seasonal plans: each season starts on the 1st of its month; visits are aimed two weeks in. Treatments are editable in Settings (groups["__biz"].seasons). */
+const SEASONS_DEF=[{name:"Spring",m:3,treat:"Spiders, ants and earwigs"},{name:"Summer",m:6,treat:"Wasps, hornets and ants"},{name:"Fall",m:9,treat:"Rodents and spiders moving indoors"},{name:"Winter",m:12,treat:"Rodent stations and an inside check"}];
+const SEASON_DAY=14;
+function seasons(){const s=(typeof groups!=="undefined"&&groups[BIZ]&&groups[BIZ].seasons)||[];return SEASONS_DEF.map((d,i)=>({...d,...(s[i]||{}),name:d.name,m:+((s[i]||{}).m)||d.m}));}
+function seasonStarts(y){return seasons().map((s,i)=>({...s,i,start:new Date(y,s.m-1,1).getTime()}));}
+function seasonAt(t){const y=new Date(t).getFullYear();return [...seasonStarts(y-1),...seasonStarts(y)].filter(x=>x.start<=t).sort((a,b)=>b.start-a.start)[0];}
+function nextSeasonStart(t){const cur=seasonAt(t),y=new Date(t).getFullYear();return [...seasonStarts(y),...seasonStarts(y+1)].filter(x=>x.start>cur.start).sort((a,b)=>a.start-b.start)[0].start;}
+const isSeasonal=c=>!!(c&&(PLANS[c.plan]||{}).season);
+function treatFor(c,t){if(!isSeasonal(c)||!t)return null;const s=seasonAt(t);return s?{name:s.name,treat:s.treat,txt:s.name+" treatment: "+s.treat}:null;}
 const firstName=c=>{const n=String(c.name||"").trim();if(!n)return "there";const w=n.split(/\s+/)[0];return /^(mr|mrs|ms|dr)\.?$/i.test(w)?n:w;};
 function fillTpl(t,c,extra){const b=biz();const v={name:firstName(c),business:b.name,phone:b.phone,review:b.reviewLink,pay:b.payLink,address:titleCase(c.info&&c.info.address||""),...(extra||{})};
   return String(t).replace(/\{(\w+)\}/g,(m,k)=>v[k]!==undefined?v[k]:m);}
@@ -763,7 +789,10 @@ const isApple=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const smsHref=(phone,body)=>"sms:"+digits(phone)+(body?(isApple?"&":"?")+"body="+encodeURIComponent(body):"");
 function dayWords(t){const d=Math.round((t-today())/DAY);const dl=new Date(t).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
   return d===0?"today":d===1?"tomorrow ("+dl+")":"on "+dl;}
-const remindText=(c,st)=>fillTpl(biz().remind,c,{day:st&&st.next?dayWords(st.next):"soon"});
+function remindText(c,st){const tr=st&&st.next?treatFor(c,st.next):null,tpl=biz().remind;
+  const treatment=tr?`${tr.name.toLowerCase()} treatment (${tr.treat.toLowerCase()})`:"pest control service";
+  let t=fillTpl(tpl,c,{day:st&&st.next?dayWords(st.next):"soon",treatment});
+  if(tr&&!/\{treatment\}/.test(tpl))t+=` This visit is your ${tr.name.toLowerCase()} treatment for ${tr.treat.toLowerCase()}.`;return t;}
 const reviewText=c=>fillTpl(biz().reviewTxt,c);
 function balanceText(c){const b=biz(),owed=owedOf(c);const un=(c.visits||[]).filter(v=>!v.paid&&+v.price>0).map(v=>fmtDay(parseDay(v.date)));
   return `Hi ${firstName(c)}, this is ${b.name}. You have a balance of ${money2(owed)} for pest control service on ${un.join(", ")}.`+(b.payLink?` You can pay by card here: ${b.payLink}`:"")+(c.pay&&c.pay!=="Invoice"?` ${b.payLink?"Or":"You can"} pay by ${c.pay} as usual.`:"")+" Thank you!";}
@@ -771,6 +800,7 @@ function receiptText(pid,v){const c=customers[pid],b=biz(),st=statusOf(c);
   const L=[`${b.name}: service receipt`,fmtDay(parseDay(v.date)),"",titleCase(c.info.address||"")];
   if(c.name)L.push("For: "+c.name);
   L.push("","Service: pest control"+((PLANS[c.plan]||{}).days?` (${PLANS[c.plan].label.toLowerCase()} plan)`:""));
+  if(v.treat)L.push(v.treat.replace(/^(\w+):/,"$1 treatment:"));
   if(v.by)L.push("Technician: "+v.by);
   if(v.products)L.push("Products applied: "+v.products);
   if(v.notes)L.push("Notes: "+v.notes);
@@ -1070,12 +1100,13 @@ function renderCard(p,geom){
         <button class="btn ${c.urgent?"red":"warn"}" id="cUrgBtn" type="button" aria-pressed="${!!c.urgent}">${c.urgent?"Urgent · click to clear":"Mark as urgent"}</button>
         <div class="two" id="cUrgFields"${c.urgent?"":" hidden"}><div class="f"><label for="cUrgNote">What's urgent</label><input id="cUrgNote" type="text" value="${esc(c.urgentNote||"")}" placeholder="e.g. Wasp nest by front door"></div><div class="f"><label for="cUrgBy">Needed by</label><input id="cUrgBy" type="date" value="${esc(c.urgentBy||"")}"></div></div>
       </div>
-      <div class="next"><span>Next visit${st.booked?" (booked)":""}${areaOf(p.pid)?`<br><small>${esc(areaOf(p.pid).name)}</small>`:""}</span><b>${esc(nextTxt)}</b></div>
+      <div class="next"><span>Next visit${st.booked?" (booked)":""}${areaOf(p.pid)?`<br><small>${esc(areaOf(p.pid).name)}</small>`:""}</span><b>${esc(nextTxt)}</b></div>${isSeasonal(c)&&st.next?`<div class="hint" style="margin:-4px 0 6px"><span class="tg season">${esc(treatFor(c,st.next).txt)}</span></div>`:""}
       <div class="two"><div class="f"><label for="cAppt">Book a date</label><input id="cAppt" type="date" value="${esc(c.appt||"")}"></div>
       <div class="f" style="align-self:end">${c.phone&&st.next?`<button class="btn sec2" id="cRemind" type="button" style="width:100%">Text reminder${c.reminded&&c.reminded===isoDay(st.next)?" again":""}</button>`:""}</div></div>
-      <div class="hint" style="margin-top:-4px">${c.appt?"Booked dates win over the plan until you log that visit.":`Leave empty and the next visit is ${esc((PLANS[c.plan]||PLANS.quarterly).label.toLowerCase())} after the last one.`}${c.reminded&&st.next&&c.reminded===isoDay(st.next)?" Reminder already sent for this visit.":""}</div>
+      <div class="hint" style="margin-top:-4px">${c.appt?"Booked dates win over the plan until you log that visit.":c.plan==="season4"?"Leave empty and the next visit is set for the next season's treatment.":`Leave empty and the next visit is ${esc((PLANS[c.plan]||PLANS.quarterly).label.toLowerCase())} after the last one.`}${c.reminded&&st.next&&c.reminded===isoDay(st.next)?" Reminder already sent for this visit.":""}</div>
       ${st.key!=="done"?`<a class="vbtn" href="${esc(gcalUrl(c,p,visitDay(st)))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Add ${st.next&&st.key!=="over"?"next visit":"a visit"} to Google Calendar ↗</a>`:""}
       <div class="owed${owedOf(c)?"":" zero"}" id="cOwed"${(c.visits||[]).some(v=>+v.price>0)?"":" hidden"}><span>${owedOf(c)?"Owes":"All paid up"}${owedOf(c)&&daysLate(c)>0?` <small style="font-weight:600">· ${daysLate(c)} days past due</small>`:""}</span><b>${owedOf(c)?money2(owedOf(c)):""}${owedOf(c)?` <button class="btn sec2" type="button" id="cInv" style="padding:4px 10px;font-size:12px;margin-left:6px">Invoice</button>`:""}</b></div>
+      <div class="jobbar" id="cJob"><b>Today</b>${jobBtns(p.pid)}</div>
       <div class="btns"><button class="btn" id="logVisit" type="button">Log a visit</button><button class="btn sec2" id="svcToday" type="button">Serviced today</button></div>
       <div class="vbox" id="visitForm" hidden>
         <div class="two"><div class="f"><label for="vDate">Date</label><input id="vDate" type="date" value="${isoDay(Date.now())}"></div>
@@ -1105,6 +1136,7 @@ function renderCard(p,geom){
       <div class="svc"><h4>Visit history${(c.visits||[]).length?` <small style="font-weight:500;color:var(--ink-3)">${c.visits.length}</small>`:""}${(c.visits||[]).some(hasRec)?` <button class="lnk" type="button" id="cRecPdf" style="float:right;font-size:12px">Pesticide records PDF</button>`:""}</h4>
       ${(c.visits||[]).length?`<ul class="vlist">${c.visits.map(v=>`<li class="visit" data-id="${esc(v.id)}"><span class="d">${esc(fmtDay(parseDay(v.date)))}${v.by?` <span class="by">· ${esc(v.by)}</span>`:""}</span>
         <span class="amt">${+v.price>0?esc(money2(v.price))+` <button type="button" class="paybtn ${v.paid?"paid":"unpaid"}" data-act="pay">${v.paid?"Paid":"Unpaid"}</button>`:""}</span>
+        ${v.treat?`<span class="x"><span class="tg season">${esc(v.treat)}</span></span>`:""}${v.start&&v.end?`<span class="x"><b>On site:</b> ${esc(hm(v.start))} – ${esc(hm(v.end))} (${esc(durTxt(mins(v.start,v.end)))})${v.omw?` · left for it ${esc(hm(v.omw))}`:""}</span>`:""}
         ${v.products?`<span class="x"><b>Products:</b> ${esc(v.products)}</span>`:""}${v.notes?`<span class="x">${esc(v.notes)}</span>`:""}
         ${(v.photos||[]).length?`<span class="phs">${v.photos.map(ph=>`<a target="_blank" rel="noopener"><img data-ph="${esc(ph)}" alt="Visit photo" loading="lazy"></a>`).join("")}</span>`:""}
         ${recStatusHtml(v)}
@@ -1139,6 +1171,7 @@ function renderCard(p,geom){
     finishRec(v,readRec($("#vRecD [data-rec]")));logIt(v);if(files.length)addPhotos(p.pid,v.id,files);};
   const ci=$("#cInv");if(ci)ci.onclick=()=>{Object.assign(customers[p.pid],read());persist();openInvoice(p.pid);};
   const crp=$("#cRecPdf");if(crp)crp.onclick=()=>{const y=new Date().getFullYear(),rows=recRows({from:y+"-01-01",to:y+"-12-31",pid:p.pid});if(!rows.length){toast("No pesticide records for this customer this year");return;}sharePdf(recPdf(rows,String(y),customers[p.pid]),`pesticide-records-${y}-${titleCase(customers[p.pid].info.address||"").replace(/[^\w]+/g,"-")}.pdf`,"Pesticide records");};
+  bindJob($("#cJob"),p.pid);
   const rb=$("#cRemind");if(rb)rb.onclick=()=>{Object.assign(customers[p.pid],read());persist();showRemind(p.pid);};
   bindPortal(p,geom,read);
   loadThumbs($("#propBody"));
@@ -1250,7 +1283,7 @@ function renderList(){
 let schedWho=null;
 function custRow(pid,right,extra){const c=customers[pid],st=statusOf(c);const li=document.createElement("li");li.className="row"+(pid===selected?" sel":"");li.tabIndex=0;
   li.innerHTML=`<span class="addr">${esc(titleCase(c.info.address||"No address"))}</span>${right}
-    <span class="who">${esc(c.name||"Name not added")}${c.tech?" · "+esc(c.tech):""}</span><span class="when">${esc((PLANS[c.plan]||PLANS.quarterly).label)}</span>${extra||""}`;
+    <span class="who">${esc(c.name||"Name not added")}${c.tech?" · "+esc(c.tech):""}</span><span class="when">${esc((PLANS[c.plan]||PLANS.quarterly).label)}${isSeasonal(c)&&st.next?" · "+esc(treatFor(c,st.next).name):""}</span>${extra||""}`;
   const go=()=>{flyToPid(pid);select(pid);};li.onclick=e=>{if(e.target.closest("button,a"))return;go();};li.onkeydown=e=>{if(e.key==="Enter"&&e.target===li){e.preventDefault();go();}};return li;}
 function renderSched(){
   const names=teamNames().filter(n=>Object.values(customers).some(c=>c.tech===n));
@@ -1321,6 +1354,105 @@ function dueDay(c,st){if(c.urgent){const u=parseDay(c.urgentBy);return Math.min(
 let teamWho=null,teamDay="",claimFor="",tPlan=null,tOpt={days:14,cap:10,sat:false,fresh:false};
 const teamOpen=new Set(["__unclaimed"]);
 function planStops(pids){routeSel.clear();pids.forEach(p=>routeSel.add(p));routeTouched=true;routeOut=null;drawRoute(null);openDrawer("route");}
+/* ---------- Clock-in: Heading there (on-my-way text), Start, Finish ---------- */
+// c.job={day,by,omw,start} lives on the customer record for today only, so it syncs and the owner sees it; Finish logs a visit with v.omw/v.start/v.end.
+const hm=iso=>new Date(iso).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+const mins=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/6e4));
+const durTxt=m=>m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"");
+const jobOf=c=>c&&c.job&&c.job.day===isoDay(today())?c.job:null;
+const doneToday=c=>(c.visits||[]).find(v=>v.date===isoDay(today()));
+function jobTag(c){const j=jobOf(c),by=j&&j.by?j.by+" · ":"";if(j&&j.start)return `<span class="tg work">${esc(by+"Started "+hm(j.start))}</span>`;if(j&&j.omw)return `<span class="tg omw">${esc(by+"On the way "+hm(j.omw))}</span>`;
+  return "";}
+function jobBtns(pid){const c=customers[pid],j=jobOf(c),b=(a,l,cls)=>`<button class="btn${cls?" "+cls:""}" type="button" data-job="${a}">${l}</button>`;
+  if(j&&j.start)return `<span class="tg work">Started ${esc(hm(j.start))}</span>`+b("finish","Finish")+b("cancel","Clear","sec2");
+  if(j&&j.omw)return `<span class="tg omw">On the way ${esc(hm(j.omw))}</span>`+b("start","Arrived, start")+(c.phone?b("text",j.texted?"Text again":"Text customer","sec2"):"")+b("cancel","Clear","sec2");
+  const v=doneToday(c);
+  if(v)return `<span class="tg ok">Done today${v.end?" "+esc(v.start?hm(v.start)+"–":"")+esc(hm(v.end)):""}${v.by?" · "+esc(v.by):""}</span>`;
+  return b("omw","Heading there")+b("start","Start now","sec2");}
+function bindJob(root,pid){if(!root)return;root.querySelectorAll("[data-job]").forEach(el=>el.onclick=e=>{e.stopPropagation();jobAct(pid,el.dataset.job);});}
+function jobRefresh(pid){if(selected===pid)select(pid);if(view==="team")renderTeam();if(view==="sched")renderSched();}
+function jobAct(pid,act){const c=customers[pid];if(!c)return;const now=new Date().toISOString(),j=jobOf(c)||{day:isoDay(today()),by:me||c.tech||""};
+  if(act==="omw"){c.job={...j,omw:now};persist();jobRefresh(pid);if(c.phone)sendOmw(pid);else toast("Marked on the way. Add a phone number on the card to text the customer.");}
+  else if(act==="text")sendOmw(pid);
+  else if(act==="start"){c.job={...j,start:now};persist();jobRefresh(pid);toast("Started at "+hm(now));}
+  else if(act==="finish")finishJob(pid);
+  else if(act==="cancel"){const old=c.job;delete c.job;persist();jobRefresh(pid);toast("Cleared",{label:"Undo",fn:()=>{c.job=old;persist();jobRefresh(pid);}});}}
+function finishJob(pid){const c=customers[pid],j=jobOf(c)||{},now=new Date().toISOString();
+  const v={id:vid(),date:isoDay(Date.now()),by:j.by||me||c.tech||"",products:"",notes:"",price:c.price||"",paid:false,end:now};
+  if(j.start)v.start=j.start;if(j.omw)v.omw=j.omw;
+  addVisit(pid,v);delete c.job;Object.assign(c,{urgent:false,urgentNote:"",urgentBy:""});
+  persist();renderCustomers();renderList();jobRefresh(pid);
+  const ns=statusOf(c);
+  toast(`Done${v.start?" after "+durTxt(mins(v.start,v.end)):""}. Visit logged.`+(ns.next?" Next visit "+fmtDay(ns.next)+".":""),typeof openRec==="function"?{label:"Fill in spray record",fn:()=>openRec(pid,v.id)}:{label:"Send receipt",fn:()=>showReceipt(pid,v.id)});}
+const kmBetween=(a,b,c2,d)=>{const r=Math.PI/180,x=Math.sin((c2-a)*r/2)**2+Math.cos(a*r)*Math.cos(c2*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x));};
+function etaWords(pid){const c=customers[pid];return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v);}};
+  if(!navigator.geolocation||!c||!c.geom)return fin("shortly");setTimeout(()=>fin("shortly"),4000);
+  navigator.geolocation.getCurrentPosition(p=>{const[x,y]=centroid(c.geom);const km=kmBetween(p.coords.latitude,p.coords.longitude,y,x);
+    const m=Math.max(5,Math.round((km*1.3/45*60+3)/5)*5);fin(km>150?"shortly":`in about ${m} minutes`);},()=>fin("shortly"),{timeout:3500,maximumAge:120000});});}
+async function sendOmw(pid){const c=customers[pid];if(!c)return;const j=jobOf(c)||{};const eta=await etaWords(pid);
+  const text=fillTpl(biz().omw,c,{tech:j.by||me||c.tech||"your technician",eta,day:"today"});
+  openMsg("On my way text",titleCase(c.info.address||""),text,c,{subject:`${biz().name} is on the way`,
+    onSend:()=>{const jj=jobOf(c);if(jj){jj.texted=new Date().toISOString();persist();jobRefresh(pid);}}});}
+// Time on the job for the picked day: finished visits with times plus anything in progress today
+function timeLogUI(det,day,isToday){const d=isoDay(day),rows=[];
+  Object.entries(customers).forEach(([pid,c])=>{(c.visits||[]).forEach(v=>{if(v.date===d&&(v.start||v.end))rows.push({pid,c,by:v.by||"Not set",start:v.start,end:v.end,omw:v.omw});});
+    const j=isToday&&jobOf(c);if(j)rows.push({pid,c,by:j.by||"Not set",start:j.start,omw:j.omw,live:true});});
+  const list=rows.filter(r=>!teamWho||r.by===teamWho);
+  det("__time",`<b>Time on the job</b> <small>${esc(isToday?"today":fmtDayW(day))}</small>`,list.length?list.length+" stop"+(list.length>1?"s":""):"",inner=>{
+    if(!list.length){inner.innerHTML=`<div class="empty">No clock-ins ${isToday?"yet today":"this day"}. Techs tap <b>Heading there</b>, <b>Start</b> and <b>Finish</b> on their stops (here or on the property card), and the times show up here.</div>`;return;}
+    const by={};list.forEach(r=>(by[r.by]=by[r.by]||[]).push(r));
+    Object.keys(by).sort().forEach(n=>{const rs=by[n].sort((a,b)=>String(a.start||a.omw||"").localeCompare(String(b.start||b.omw||"")));
+      const onSite=rs.reduce((s,r)=>s+(r.start&&r.end?mins(r.start,r.end):0),0);
+      const first=rs.map(r=>r.omw||r.start).filter(Boolean).sort()[0],lastEnd=rs.map(r=>r.end).filter(Boolean).sort().pop();
+      const lbl=document.createElement("div");lbl.className="daylbl";lbl.textContent=`${n} · ${rs.length} stop${rs.length>1?"s":""} · ${durTxt(onSite)} on site${first?" · "+hm(first)+(lastEnd?" to "+hm(lastEnd):" onward"):""}`;inner.appendChild(lbl);
+      const ul=document.createElement("ul");ul.className="tlog";
+      rs.forEach(r=>{const li=document.createElement("li");const t=r.live?(r.start?"Working since "+hm(r.start):"On the way since "+hm(r.omw)):(r.start?hm(r.start)+" – "+hm(r.end)+" · "+durTxt(mins(r.start,r.end)):"Finished "+hm(r.end));
+        li.innerHTML=`<span>${esc(titleCase(r.c.info.address||"Customer"))}</span><span>${esc(t)}</span>`;li.style.cursor="pointer";li.onclick=()=>{flyToPid(r.pid);select(r.pid);};ul.appendChild(li);});
+      inner.appendChild(ul);});
+  },list.some(r=>r.live)||(!isToday&&list.length>0));}
+
+/* ---------- Rain day: move a day's stops to the next open day, then text everyone ---------- */
+let rain=null;// {from,to,pids,step:"pick"|"text",prev,texted:Set,tpl}
+function rainNext(from,pids,who){const cap=Math.max(tOpt.cap,pids.length),set=new Set(pids);
+  const load=t=>Object.entries(customers).filter(([p,c])=>!set.has(p)&&(!who||c.tech===who)).filter(([,c])=>{const st=statusOf(c);return st.key!=="done"&&dueDay(c,st)===t;}).length;
+  let best=null;for(let i=1;i<=21;i++){const t=addDays(from,i),dw=new Date(t).getDay();if(dw===0||(dw===6&&!tOpt.sat))continue;const l=load(t);if(l+pids.length<=cap)return t;if(!best||l<best.l)best={t,l};}
+  return best?best.t:addDays(from,1);}
+function rainDayWords(t){const d=Math.round((t-today())/DAY),dl=new Date(t).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});return d===1?"tomorrow, "+dl:dl;}
+function rainUI(body,det,day,dayStops,all){const t0=today();
+  const mine=dayStops.filter(x=>!teamWho||x.c.tech===teamWho);
+  if(rain&&rain.step==="pick"&&(rain.from!==day||rain.who!==teamWho))rain=null;
+  if(!rain&&mine.length&&day>=t0){const b=document.createElement("div");b.className="btns";const r=document.createElement("button");r.className="btn sec2";r.type="button";
+    r.textContent=`Rain day? Move ${teamWho?teamWho+"'s":"this day's"} ${mine.length} stop${mine.length>1?"s":""}`;
+    r.onclick=()=>{const pids=mine.map(x=>x.pid);rain={step:"pick",from:day,who:teamWho,pids,to:rainNext(day,pids,teamWho),texted:new Set()};teamOpen.add("__rain");renderTeam();};b.appendChild(r);body.appendChild(b);}
+  if(!rain)return;
+  det("__rain",rain.step==="pick"?"<b>Rain day</b> <small>move stops</small>":"<b>Rain day</b> <small>let customers know</small>",rain.pids.length,inner=>{
+    if(rain.step==="pick"){const load=Object.entries(customers).filter(([p,c])=>!rain.pids.includes(p)&&(!rain.who||c.tech===rain.who)).filter(([,c])=>{const st=statusOf(c);return st.key!=="done"&&dueDay(c,st)===rain.to;}).length;
+      inner.insertAdjacentHTML("beforeend",`<p class="hint">Moves ${rain.pids.length} stop${rain.pids.length>1?"s":""} from ${esc(fmtDayW(rain.from))}${rain.who?" on "+esc(rain.who)+"'s route":""} to the next workday with room (up to ${Math.max(tOpt.cap,rain.pids.length)} stops, set under Plan days by neighborhood). Pick another day if you like.</p>
+        <div class="f"><label for="rainTo">Move to</label><input id="rainTo" type="date" value="${isoDay(rain.to)}"><div class="hint">${esc(fmtDayW(rain.to))} already has ${load} other stop${load===1?"":"s"}${rain.who?" for "+esc(rain.who):""}.</div></div>`);
+      inner.querySelector("#rainTo").onchange=e=>{const t=parseDay(e.target.value);if(t&&t>rain.from){rain.to=t;}else toast("Pick a day after "+fmtDayW(rain.from));renderTeam();};
+      const ul=document.createElement("ul");ul.className="rows";inner.appendChild(ul);
+      rain.pids.forEach(pid=>{if(customers[pid])ul.appendChild(custRow(pid,"",`<span class="tags">${customers[pid].phone?"":'<span class="tg">No phone</span>'}</span>`));});
+      const b=document.createElement("div");b.className="btns";const go=document.createElement("button");go.className="btn";go.type="button";go.textContent=`Move ${rain.pids.length} stop${rain.pids.length>1?"s":""} to ${fmtDayW(rain.to)}`;
+      go.onclick=()=>{const to=isoDay(rain.to);rain.prev=rain.pids.filter(p=>customers[p]).map(p=>{const c=customers[p];return[p,c.appt||"",c.urgentBy||""];});
+        rain.pids.forEach(p=>{const c=customers[p];if(!c)return;c.appt=to;if(c.urgent)c.urgentBy=to;});
+        rain.step="text";rain.tpl=biz().rain;persist();renderCustomers();renderList();renderTeam();
+        toast(`Moved ${rain.pids.length} stop${rain.pids.length>1?"s":""} to ${fmtDayW(rain.to)}`,{label:"Undo",fn:undoRain});};
+      const cl=document.createElement("button");cl.className="btn sec2";cl.type="button";cl.textContent="Cancel";cl.onclick=()=>{rain=null;renderTeam();};
+      b.append(go,cl);inner.appendChild(b);return;}
+    // step: text everyone that moved
+    const withPhone=rain.pids.filter(p=>customers[p]&&customers[p].phone),sent=withPhone.filter(p=>rain.texted.has(p)).length;
+    inner.insertAdjacentHTML("beforeend",`<p class="hint">Moved to <b>${esc(fmtDayW(rain.to))}</b>. Tap <b>Text</b> on each customer to send the message from your phone (${sent} of ${withPhone.length} sent).</p>
+      <div class="f"><label for="rainTpl">Message</label><textarea id="rainTpl">${esc(rain.tpl)}</textarea><div class="hint">{name} and {day} are filled in for each customer.</div></div>`);
+    inner.querySelector("#rainTpl").oninput=e=>{rain.tpl=e.target.value;inner.querySelectorAll("a[data-rp]").forEach(a=>{const c=customers[a.dataset.rp];if(c)a.href=smsHref(c.phone,rainText(c));});};
+    const ul=document.createElement("ul");ul.className="rows";inner.appendChild(ul);
+    rain.pids.forEach(pid=>{const c=customers[pid];if(!c)return;
+      const li=custRow(pid,"",`<span class="act">${c.phone?`<a class="btn${rain.texted.has(pid)?" sec2":""}" style="text-decoration:none" data-rp="${esc(pid)}" href="${esc(smsHref(c.phone,rainText(c)))}">${rain.texted.has(pid)?"Texted · send again":"Text "+esc(firstName(c))}</a>`:`<span class="tg">No phone on file</span>`}${c.email?`<a class="btn sec2" style="text-decoration:none" data-re="${esc(pid)}" href="mailto:${esc(encodeURIComponent(c.email))}?subject=${esc(encodeURIComponent(biz().name+" visit moved"))}&body=${esc(encodeURIComponent(rainText(c)))}">Email</a>`:""}</span>`);
+      li.querySelectorAll("a[data-rp],a[data-re]").forEach(a=>a.onclick=()=>{rain.texted.add(pid);setTimeout(()=>renderTeam(),400);});ul.appendChild(li);});
+    const b=document.createElement("div");b.className="btns";const done=document.createElement("button");done.className="btn";done.type="button";done.textContent="Done";done.onclick=()=>{rain=null;renderTeam();};
+    const un=document.createElement("button");un.className="btn sec2";un.type="button";un.textContent="Undo the move";un.onclick=undoRain;b.append(done,un);inner.appendChild(b);
+  },true);}
+function rainText(c){return fillTpl(rain&&rain.tpl||biz().rain,c,{day:rain?rainDayWords(rain.to):"another day"});}
+function undoRain(){if(!rain||!rain.prev)return;rain.prev.forEach(([p,a,u])=>{const c=customers[p];if(c){c.appt=a;c.urgentBy=u;}});rain=null;persist();renderCustomers();renderList();renderTeam();toast("Move undone");}
 function renderTeamSoon(){clearTimeout(renderTeamSoon.t);renderTeamSoon.t=setTimeout(()=>{if(view==="team")renderTeam();},50);}
 function renderTeam(){
   const body=$("#teamBody");if(!body)return;
@@ -1345,7 +1477,7 @@ function renderTeam(){
   const pill=x=>{if(!x.due)return `<span class="pill p-new">New</span>`;if(x.c.urgent)return `<span class="pill p-urg">${esc(x.c.urgentBy?"Urgent · by "+fmtDayW(parseDay(x.c.urgentBy)):"Urgent")}</span>`;
     if(x.due<t0)return `<span class="pill p-over">${esc(Math.round((t0-x.due)/DAY)+"d overdue")}</span>`;
     return `<span class="pill p-${x.st.key==="new"?"new":x.due-t0<=7*DAY?"due":"ok"}">${esc(fmtDayW(x.due))}</span>`;};
-  const tagsOf=x=>`<span class="tags">${x.st.booked?'<span class="tg book">Booked</span>':""}${x.c.pet?`<span class="tg pet">${PAW}${esc(x.c.petNote||"Pets")}</span>`:""}${x.c.urgent&&x.c.urgentNote?`<span class="tg urg">${esc(x.c.urgentNote)}</span>`:""}</span>`;
+  const tagsOf=x=>`<span class="tags">${jobTag(x.c)}${treatFor(x.c,x.due)?`<span class="tg season">${esc(treatFor(x.c,x.due).name)}</span>`:""}${x.st.booked?'<span class="tg book">Booked</span>':""}${x.c.pet?`<span class="tg pet">${PAW}${esc(x.c.petNote||"Pets")}</span>`:""}${x.c.urgent&&x.c.urgentNote?`<span class="tg urg">${esc(x.c.urgentNote)}</span>`:""}</span>`;
   // Stops listed by neighborhood
   const byArea=(list,host,extra)=>{const groupsA={};list.forEach(x=>{const a=areaOf(x.pid);const k=a?a.name:"Other";(groupsA[k]=groupsA[k]||[]).push(x);});
     Object.keys(groupsA).sort((a,b)=>Math.min(...groupsA[a].map(x=>x.due||9e15))-Math.min(...groupsA[b].map(x=>x.due||9e15))||a.localeCompare(b)).forEach(k=>{
@@ -1353,14 +1485,19 @@ function renderTeam(){
       if(extra)extra(d,groupsA[k]);
       const ul=document.createElement("ul");ul.className="rows";host.appendChild(ul);
       groupsA[k].forEach(x=>{const li=custRow(x.pid,pill(x),tagsOf(x)+(extra?`<span class="act"><button class="btn sec2" type="button" data-claim>Claim</button></span>`:""));
-        const cb=li.querySelector("[data-claim]");if(cb)cb.onclick=()=>claim([x.pid]);ul.appendChild(li);});});};
+        const cb=li.querySelector("[data-claim]");if(cb)cb.onclick=()=>claim([x.pid]);
+        if(!extra&&isToday){li.insertAdjacentHTML("beforeend",`<span class="act">${jobBtns(x.pid)}</span>`);bindJob(li,x.pid);}
+        ul.appendChild(li);});});};
   const det=(id,title,count,fill,open)=>{const d=document.createElement("details");d.className="tdet";d.open=teamOpen.has(id)||(open&&!teamOpen.has("!"+id));
     d.ontoggle=()=>{if(d.open){teamOpen.add(id);teamOpen.delete("!"+id);}else{teamOpen.delete(id);teamOpen.add("!"+id);}};
     const s=document.createElement("summary");s.innerHTML=`<span>${title}</span><span class="n">${esc(String(count))}</span>`;d.appendChild(s);
     const inner=document.createElement("div");inner.className="tin";d.appendChild(inner);fill(inner);body.appendChild(d);return d;};
   const who=teamWho?[teamWho]:[...names.filter(n=>dayStops.some(x=>x.c.tech===n)),...names.filter(n=>!dayStops.some(x=>x.c.tech===n))];
   const g=document.createElement("div");g.className="grp";g.textContent=(isToday?"Today's routes":"Routes for "+fmtDayW(day));body.appendChild(g);
-  who.forEach(n=>{const mine=dayStops.filter(x=>x.c.tech===n);
+  rainUI(body,det,day,dayStops,all);
+  // Stops already finished today stay on the route with a Done tag
+  const doneStops=isToday?all.filter(x=>!onDay(x)&&doneToday(x.c)):[];
+  who.forEach(n=>{const mine=[...dayStops.filter(x=>x.c.tech===n),...doneStops.filter(x=>(doneToday(x.c).by||x.c.tech)===n)];
     const areas=[...new Set(mine.map(x=>(areaOf(x.pid)||{}).name).filter(Boolean))];
     det("w:"+n,`<b>${esc(n)}</b>${areas.length?` <small>${esc(areas.slice(0,2).join(", ")+(areas.length>2?" +"+(areas.length-2):""))}</small>`:""}`,mine.length?mine.length+" stop"+(mine.length>1?"s":""):"Free",inner=>{
       if(!mine.length){inner.innerHTML=`<div class="empty">Nothing on ${esc(n)}'s route ${isToday?"today":"this day"}. Claim jobs from <b>Unclaimed</b> below, or book customers for this day.</div>`;return;}
@@ -1369,6 +1506,7 @@ function renderTeam(){
     },!!teamWho||mine.length>0);});
   if(!teamWho){const none=dayStops.filter(x=>!x.c.tech||!names.includes(x.c.tech));
     if(none.length)det("w:__none",`<b>Nobody assigned</b>`,none.length,inner=>{byArea(none,inner,()=>{});inner.querySelectorAll("[data-claim]").forEach(b=>b.textContent="Assign");},true);}
+  timeLogUI(det,day,isToday);
   // Unclaimed: nobody assigned, needed within two weeks (or never serviced), not already on this day's list
   const horizon=addDays(t0,14);
   const unclaimed=all.filter(x=>(!x.c.tech||!names.includes(x.c.tech))&&x.st.key!=="done"&&(x.st.key==="new"&&!x.due||(x.due&&x.due<=horizon))&&!(onDay(x)))
@@ -2313,6 +2451,7 @@ function normAcct(v){const raw=String(v??"").trim(),t=raw.toLowerCase();if(!t)re
   if(/rent|tenant|landlord/.test(t))return "Rental";if(/commerc|business|office|restaurant|store|shop/.test(t))return "Commercial";
   if(/resid|home|house|single/.test(t))return "Residential";return raw;}
 function parsePlan(v){const s=String(v??"").toLowerCase();if(!s.trim())return "quarterly";
+  if(/season/.test(s))return /month/.test(s)?"season12":"season4";
   if(/one|once|single|1x|initial|clean ?out/.test(s))return "once";
   if(/semi|6 ?mo|six|twice a year|bi-?annual/.test(s))return "semiannual";
   if(/bi-?month|every (other|2|two) month|2 ?mo|60/.test(s))return "bimonthly";
@@ -2799,9 +2938,18 @@ async function renderTrash(){const box=$("#trashBox");if(!box)return;
 }
 $("#dSettings").addEventListener("click",()=>{renderTrash();renderLastBackup();});
 
-function renderBiz(){const b=biz();$("#bizName").value=b.name;$("#bizPhone").value=b.phone;$("#bizPay").value=b.payLink;$("#bizReview").value=b.reviewLink;$("#bizRemind").value=b.remind;$("#bizReviewTxt").value=b.reviewTxt;}
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function renderSeasonsUI(){$("#seasonRows").innerHTML=seasons().map((s,i)=>`<div class="seasrow"><span>${esc(s.name)}</span><select id="seasM${i}" aria-label="${esc(s.name)} starts">${MONTHS.map((m,k)=>`<option value="${k+1}"${k+1===s.m?" selected":""}>From ${m}</option>`).join("")}</select><input id="seasT${i}" type="text" value="${esc(s.treat)}" aria-label="${esc(s.name)} treatment"></div>`).join("");
+  const box=$("#seasonSwitch");box.replaceChildren();
+  [["quarterly","season4"],["monthly","season12"]].forEach(([from,to])=>{const list=Object.values(customers).filter(c=>c.plan===from);if(!list.length)return;
+    const b=document.createElement("button");b.className="btn sec2";b.type="button";b.textContent=`Switch ${list.length} ${PLANS[from].label.toLowerCase()} customer${list.length>1?"s":""} to ${PLANS[to].label}`;
+    b.onclick=()=>{list.forEach(c=>c.plan=to);persist();renderCustomers();renderList();renderSeasonsUI();
+      toast(`${list.length} moved to ${PLANS[to].label}`,{label:"Undo",fn:()=>{list.forEach(c=>c.plan=from);persist();renderCustomers();renderList();renderSeasonsUI();}});};box.appendChild(b);});}
+$("#dSettings").addEventListener("click",()=>renderSeasonsUI());
+function renderBiz(){const b=biz();$("#bizOmw").value=b.omw;$("#bizRain").value=b.rain;renderSeasonsUI();$("#bizName").value=b.name;$("#bizPhone").value=b.phone;$("#bizPay").value=b.payLink;$("#bizReview").value=b.reviewLink;$("#bizRemind").value=b.remind;$("#bizReviewTxt").value=b.reviewTxt;}
 $("#bizSave").onclick=()=>{const u=s=>{s=s.trim();return s&&!/^https?:\/\//i.test(s)?"https://"+s:s;};
-  groups[BIZ]={...(groups[BIZ]||{}),name:$("#bizName").value.trim()||BIZ_DEF.name,phone:$("#bizPhone").value.trim(),payLink:u($("#bizPay").value),reviewLink:u($("#bizReview").value),remind:$("#bizRemind").value.trim()||BIZ_DEF.remind,reviewTxt:$("#bizReviewTxt").value.trim()||BIZ_DEF.reviewTxt};
+  groups[BIZ]={...(groups[BIZ]||{}),name:$("#bizName").value.trim()||BIZ_DEF.name,phone:$("#bizPhone").value.trim(),payLink:u($("#bizPay").value),reviewLink:u($("#bizReview").value),remind:$("#bizRemind").value.trim()||BIZ_DEF.remind,reviewTxt:$("#bizReviewTxt").value.trim()||BIZ_DEF.reviewTxt,omw:$("#bizOmw").value.trim()||BIZ_DEF.omw,rain:$("#bizRain").value.trim()||BIZ_DEF.rain,
+    seasons:seasons().map((x,i)=>({m:+$("#seasM"+i).value||x.m,treat:$("#seasT"+i).value.trim()||SEASONS_DEF[i].treat}))};
   saveGroups();renderBiz();toast("Saved");};
 renderBiz();
 /* ---------- Settings: licenses, vehicle plates, products, invoice details ---------- */
