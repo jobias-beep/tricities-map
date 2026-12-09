@@ -283,6 +283,22 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
 .daylbl{font-size:12.5px;font-weight:700;color:var(--ink-2);margin:4px 2px 0}
 .tg.ok{background:#e3f5ea;color:#1c7a47}
 .tg.book{background:#e8effc;color:#1b4fae}
+/* Leads (door knocking) and customer page */
+.ldot{width:9px;height:9px;border-radius:50%;border:2.5px solid currentColor;background:#fff;display:inline-block;flex:none}
+.lstat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.lstat button{border:1px solid var(--rule);background:#fff;border-radius:8px;padding:9px 6px;font-weight:700;font-size:12.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink)}
+.lstat button[aria-pressed="true"]{border-color:currentColor;box-shadow:inset 0 0 0 1.5px currentColor}
+.lhist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.lhist li{display:flex;gap:8px;align-items:baseline;border-bottom:1px solid var(--rule);padding-bottom:6px}
+.lhist li .d{color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sttab{width:100%;border-collapse:collapse;font-size:13px}
+.sttab th{text-align:right;font-size:11px;color:var(--ink-3);font-weight:700;padding:4px 4px;text-transform:uppercase;letter-spacing:.04em}
+.sttab th:first-child,.sttab td:first-child{text-align:left}
+.sttab td{padding:7px 4px;border-top:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+.sttab tr[data-st]{cursor:pointer}.sttab tr[data-st]:hover td{background:var(--wash)}
+.sttab .bar{display:inline-block;height:6px;border-radius:3px;background:#2fa868;vertical-align:middle;margin-right:5px}
+.portalbox{background:var(--wash);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:8px}
+.portalbox .btns{margin:0}
 .visit .tools{grid-column:1/-1;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}
 .visit .tools .lnk{font-size:12px}
 .phs{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
@@ -369,6 +385,8 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 010 5.6M18 14.5c1.8.8 3 2.6 3 4.8"/></svg>Team routes</button>
   <button class="tool" id="dPay" aria-pressed="false" title="Who owes you and what came in">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/></svg>Payments</button>
+  <button class="tool" id="dLeads" aria-pressed="false" title="Houses you've knocked or quoted, and which streets turn into customers">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/><circle cx="18.5" cy="5.5" r="2.5" fill="currentColor" stroke="none"/></svg>Leads</button>
   <button class="tool" id="dSections" aria-pressed="false" title="Jump to an area">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Sections</button>
   <button class="tool" id="dGroups" aria-pressed="false" title="Owners and property managers">
@@ -425,6 +443,12 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
   <section class="dv" id="vPay" hidden>
     <header><h2>Payments</h2><p>Unpaid visits and what came in. Mark a visit paid on the property card or here.</p></header>
     <div class="body" id="payBody"></div>
+  </section>
+
+  <section class="dv" id="vLeads" hidden>
+    <header><h2>Leads <small id="leadCount"></small></h2><p>Houses you've knocked on or quoted. Tap any house on the map to mark it.</p>
+      <div class="chips" id="leadFilters" role="group" aria-label="Filter leads"></div></header>
+    <div class="body" id="leadBody"></div>
   </section>
 
   <section class="dv" id="vSections" hidden>
@@ -524,6 +548,7 @@ details.tdet .tin{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px
     <span><i style="border-color:#e5484d;border-style:dashed;background:rgba(229,72,77,.18);border-radius:50%"></i>Urgent</span>
     <span style="color:#c27803"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="5.5" cy="10" rx="2.2" ry="2.9"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="18.5" cy="10" rx="2.2" ry="2.9"/><path d="M12 11.5c-3.4 0-6.3 3.9-6.3 6.3 0 1.9 1.5 2.8 3.1 2.8 1.4 0 2-.8 3.2-.8s1.8.8 3.2.8c1.6 0 3.1-.9 3.1-2.8 0-2.4-2.9-6.3-6.3-6.3z"/></svg><span style="color:var(--ink-2)">Has pets</span></span>
     <span><i style="border-color:#fff;background:transparent"></i>Property line</span>
+    <span><i style="border:2.5px solid #8b5cf6;background:#fff;border-radius:50%"></i>Lead (knocked or quoted)</span>
   </div>
 </div>
 <div id="zoomHint" class="pillmsg">Zoom in to see property lines</div>
@@ -627,6 +652,7 @@ const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 /* ---------- Customers ---------- */
 const KEY="tricities-property-map.v1";
 let customers=LS.get(KEY,{})||{};
+let leads=LS.get("tcpm.leads",{})||{};
 // v1 stored Pasco ids with punctuation; match the new digits-only ids
 Object.keys(customers).forEach(k=>{if(k.startsWith("P-")){const nk="P-"+digits(k.slice(2));if(nk!==k){customers[nk]=customers[k];customers[nk].info.pid=nk;delete customers[k];}}});
 function persist(){const ok=LS.set(KEY,customers);const n=Object.keys(customers).length;if(typeof renderTeamSoon==="function")renderTeamSoon();$("#saved").textContent=!ok?"Couldn't save in this browser. Download a backup.":syncOn()?`${n} customers, shared with your team.`:`${n} customers saved in this browser.`;syncChanged();}
@@ -781,6 +807,8 @@ const map=new maplibregl.Map({
       route:{type:"geojson",data:EMPTY},
       routePts:{type:"geojson",data:EMPTY},
       lots:{type:"geojson",data:EMPTY,promoteId:"pid"},
+      leads:{type:"geojson",data:EMPTY,promoteId:"pid"},
+      leadPts:{type:"geojson",data:EMPTY,promoteId:"pid"},
       draw:{type:"geojson",data:EMPTY}
     },
     layers:[
@@ -796,6 +824,9 @@ const map=new maplibregl.Map({
       {id:"lot-fill",type:"fill",source:"lots",paint:{"fill-color":"#22d3ee","fill-opacity":0.14}},
       {id:"lot-line",type:"line",source:"lots",paint:{"line-color":"#22d3ee","line-width":["interpolate",["linear"],["zoom"],14,1.2,18,2.6],"line-dasharray":[2,1.2]}},
       {id:"lot-sel",type:"line",source:"lots",filter:["==",["get","pid"],""],paint:{"line-color":"#ffffff","line-width":4}},
+      {id:"lead-fill",type:"fill",source:"leads",paint:{"fill-color":["get","color"],"fill-opacity":0.12}},
+      {id:"lead-line",type:"line",source:"leads",paint:{"line-color":["get","color"],"line-width":["interpolate",["linear"],["zoom"],14,1.4,18,3],"line-dasharray":[1,1]}},
+      {id:"lead-pts",type:"circle",source:"leadPts",minzoom:12,paint:{"circle-radius":["interpolate",["linear"],["zoom"],12,3.5,15,6,18,8],"circle-color":"#ffffff","circle-stroke-color":["get","color"],"circle-stroke-width":["interpolate",["linear"],["zoom"],12,2,16,3.5]}},
       {id:"cust-group",type:"line",source:"cust",filter:["has","gcolor"],layout:{"line-join":"round"},paint:{"line-color":["get","gcolor"],"line-width":["interpolate",["linear"],["zoom"],14,3.5,18,8],"line-opacity":0.9}},
       {id:"cust-fill",type:"fill",source:"cust",paint:{"fill-color":["case",["boolean",["feature-state","del"],false],"#e5484d",["get","color"]],"fill-opacity":["case",["boolean",["feature-state","del"],false],0.6,0.38]}},
       {id:"cust-line",type:"line",source:"cust",paint:{"line-color":["case",["boolean",["feature-state","del"],false],"#ffffff",["get","color"]],"line-width":["interpolate",["linear"],["zoom"],14,1.5,18,3.5]}},
@@ -837,7 +868,7 @@ map.on("styleimagemissing",e=>{if(e.id==="paw"&&!map.hasImage("paw"))map.addImag
 map.on("load",()=>{
   if(map.getPitch()>5)map.setTerrain({source:"dem",exaggeration:1.3});else{setPressed($("#v2d"),$("#v3d"));}
   map.setSky&&map.setSky({"sky-color":"#9cc3e6","horizon-color":"#dfe9f2","fog-color":"#dfe9f2","sky-horizon-blend":0.6,"horizon-fog-blend":0.6});
-  renderCustomers();renderLots();loadParcels();
+  renderCustomers();renderLots();renderLeadsMap();loadParcels();
 });
 
 /* ---------- Parcel loading in grid cells (pages past the 2,000 cap) ---------- */
@@ -919,7 +950,7 @@ map.on("mouseleave","parcel-fill",()=>{if(hoverId)map.setFeatureState({source:"p
 map.on("click",e=>{
   if(mode==="sv"){openStreetView(e.lngLat.lat,e.lngLat.lng);return;}
   if(mode==="draw"){addDrawPt(e);return;}
-  const hits=map.queryRenderedFeatures(e.point,{layers:["cust-fill","cust-pts","lot-fill","parcel-fill"]});
+  const hits=map.queryRenderedFeatures(e.point,{layers:["cust-fill","cust-pts","lot-fill","lead-pts","parcel-fill"]});
   if(mode==="del"){const h=hits.find(x=>x.layer.id!=="parcel-fill");if(h)toggleDel(h.properties.pid);return;}
   if(!hits.length)return;
   const pid=hits[0].properties.pid;
@@ -927,7 +958,7 @@ map.on("click",e=>{
     if(customers[pid]){select(pid);toast("Already a customer");return;}
     addCustomer(pid);return;
   }
-  if(hits[0].layer.id==="cust-pts")flyToPid(pid);
+  if(hits[0].layer.id==="cust-pts"||(hits[0].layer.id==="lead-pts"&&map.getZoom()<15))flyToPid(pid);
   select(pid);
 });
 
@@ -941,7 +972,7 @@ $("#clearKey").onclick=()=>{gkey="";$("#gkey").value="";LS.set("tcpm.gkey","");t
 
 /* ---------- Selection + property card ---------- */
 let selected=null,svOpen=false;
-function featureFor(pid){return (customLots[pid]&&customLots[pid])||parcels.get(pid)||(customers[pid]&&{type:"Feature",geometry:customers[pid].geom,properties:customers[pid].info});}
+function featureFor(pid){return (customLots[pid]&&customLots[pid])||parcels.get(pid)||(customers[pid]&&{type:"Feature",geometry:customers[pid].geom,properties:customers[pid].info})||(leads[pid]&&leads[pid].geom&&{type:"Feature",geometry:leads[pid].geom,properties:leads[pid].info});}
 function select(pid){
   if(pid!==selected)svOpen=false;
   selected=pid;
@@ -981,7 +1012,7 @@ function renderCard(p,geom){
     <div class="mono">Parcel ${esc(p.parcel)}</div>${p.link?`<div><a href="${esc(p.link)}" target="_blank" rel="noopener">Open county record ↗</a></div>`:""}</div>`;
   if(p.custom)h+=lotEditorHtml(p);
   if(!c){
-    h+=`<div class="svc"><h4>Not a customer yet</h4><div class="btns"><button class="btn" id="addCust" type="button">Add as customer</button></div></div>`;
+    h+=`<div class="svc"><h4>Not a customer yet</h4><div class="btns"><button class="btn" id="addCust" type="button">Add as customer</button></div></div>`+leadCardHtml(p);
   }else{
     const nextTxt=st.next?fmtDayW(st.next):(st.key==="new"?"Not serviced yet":"No repeat visit");
     h+=`<div class="svc"><h4>Service</h4>
@@ -1019,6 +1050,7 @@ function renderCard(p,geom){
       <div class="f"><label for="cNotes">Notes</label><textarea id="cNotes" placeholder="Pests treated, products used, gate code, dog in yard…">${esc(c.notes)}</textarea></div>
       ${groupFieldHtml(c)}
       <div class="btns"><button class="btn" id="saveCust" type="button">Save changes</button><button class="btn warn" id="rmCust" type="button">Remove</button></div></div>
+      ${portalHtml(p.pid)}${leads[p.pid]?leadNoteHtml(p.pid):""}
       <div class="svc"><h4>Visit history${(c.visits||[]).length?` <small style="font-weight:500;color:var(--ink-3)">${c.visits.length}</small>`:""}</h4>
       ${(c.visits||[]).length?`<ul class="vlist">${c.visits.map(v=>`<li class="visit" data-id="${esc(v.id)}"><span class="d">${esc(fmtDay(parseDay(v.date)))}${v.by?` <span class="by">· ${esc(v.by)}</span>`:""}</span>
         <span class="amt">${+v.price>0?esc(money2(v.price))+` <button type="button" class="paybtn ${v.paid?"paid":"unpaid"}" data-act="pay">${v.paid?"Paid":"Unpaid"}</button>`:""}</span>
@@ -1034,7 +1066,7 @@ function renderCard(p,geom){
   const gb=$("#gBadge");if(gb)gb.onclick=()=>{activeGroup=c.group;ownHits=[];openDrawer("groups");showGroupOnMap(c.group);};
   const of=$("#ownerFind");if(of)of.onclick=()=>{ownTerm=p.owner;ownHits=[];activeGroup=c&&c.group&&groups[c.group]?c.group:null;openDrawer("groups");const f=document.querySelector("#grpBody form.savebox");f&&f.requestSubmit();};
   $("#svBtn").onclick=()=>{if(!gkey){openStreetView(lat,lng);return;}svOpen=!svOpen;renderCard(p,geom);};
-  if(!c){$("#addCust").onclick=()=>addCustomer(p.pid);return;}
+  if(!c){$("#addCust").onclick=()=>addCustomer(p.pid);bindLeadCard(p,geom);return;}
   const read=()=>({tech:readTech(),price:cleanMoney($("#cPrice").value),name:$("#cName").value.trim(),phone:$("#cPhone").value.trim(),email:$("#cEmail").value.trim(),appt:$("#cAppt").value,plan:$("#cPlan").value,last:$("#cLast").value,notes:$("#cNotes").value.trim(),group:readGroup(),acct:$("#cAcct").value,pay:$("#cPay").value,pet:$("#cPet").checked,petNote:$("#cPetNote").value.trim(),urgentNote:$("#cUrgNote").value.trim(),urgentBy:$("#cUrgBy").value});
   $("#cPet").onchange=e=>{$("#cPetNote").hidden=!e.target.checked;if(e.target.checked)$("#cPetNote").focus();};
   const gs=$("#cGroup");gs.onchange=()=>{$("#cGroupNew").hidden=gs.value!=="__new";if(gs.value==="__new")$("#cGroupNew").focus();};
@@ -1053,6 +1085,7 @@ function renderCard(p,geom){
     const files=[...($("#vPhotos").files||[])];const v={id:vid(),date:d,by:$("#vBy").value,products:$("#vProd").value.trim(),notes:$("#vNotes").value.trim(),price:cleanMoney($("#vPrice").value),paid:$("#vPaid").checked};
     logIt(v);if(files.length)addPhotos(p.pid,v.id,files);};
   const rb=$("#cRemind");if(rb)rb.onclick=()=>{Object.assign(customers[p.pid],read());persist();showRemind(p.pid);};
+  bindPortal(p,geom,read);
   loadThumbs($("#propBody"));
   $("#propBody").querySelectorAll("[data-vn]").forEach(ta=>ta.onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();ta.closest(".vn").querySelector("[data-act=addnote]").click();}});
   $("#propBody").querySelectorAll(".visit [data-act]").forEach(b=>{const id=b.closest(".visit").dataset.id;
@@ -1095,6 +1128,7 @@ function renderCustomers(){
   });
   if(map.getSource("cust")){map.getSource("cust").setData({type:"FeatureCollection",features:polys});map.getSource("custPts").setData({type:"FeatureCollection",features:pts});
     setTimeout(()=>delSel.forEach(pid=>setDel(pid,true)),60);}
+  renderLeadsMap();
 }
 function flyToPid(pid){
   const f=featureFor(pid);if(!f)return;const[cx,cy]=centroid(f.geometry);
@@ -1470,13 +1504,13 @@ function renderData(){
 }
 
 /* ---------- Drawer + hide UI ---------- */
-const VIEWS={list:["#vList","#dList"],sched:["#vSched","#dSched"],team:["#vTeam","#dTeam"],pay:["#vPay","#dPay"],groups:["#vGroups","#dGroups"],sections:["#vSections","#dSections"],route:["#vRoute","#dRoute"],data:["#vData","#dData"],settings:["#vSettings","#dSettings"]};
+const VIEWS={list:["#vList","#dList"],sched:["#vSched","#dSched"],team:["#vTeam","#dTeam"],pay:["#vPay","#dPay"],leads:["#vLeads","#dLeads"],groups:["#vGroups","#dGroups"],sections:["#vSections","#dSections"],route:["#vRoute","#dRoute"],data:["#vData","#dData"],settings:["#vSettings","#dSettings"]};
 let view=LS.get("tcpm.drawer","list");
 function openDrawer(v,toggle){
   if(toggle&&v===view&&!document.body.classList.contains("drawer-closed")){document.body.classList.add("drawer-closed");$(VIEWS[v][1]).setAttribute("aria-pressed","false");LS.set("tcpm.drawer","");return;}
   view=v;document.body.classList.remove("drawer-closed");
   Object.entries(VIEWS).forEach(([k,[pane,btn]])=>{$(pane).hidden=k!==v;$(btn).setAttribute("aria-pressed",String(k===v));});
-  if(v==="sched")renderSched();if(v==="team")renderTeam();if(v==="pay")renderPay();if(v==="sections")renderSections();if(v==="route")renderRoute();if(v==="groups")renderGroups();if(v==="data")renderData();if(v==="settings")persist();
+  if(v==="sched")renderSched();if(v==="team")renderTeam();if(v==="pay")renderPay();if(v==="leads")renderLeads();if(v==="sections")renderSections();if(v==="route")renderRoute();if(v==="groups")renderGroups();if(v==="data")renderData();if(v==="settings")persist();
   LS.set("tcpm.drawer",v);
 }
 Object.entries(VIEWS).forEach(([k,[,btn]])=>$(btn).onclick=()=>openDrawer(k,true));
@@ -1558,7 +1592,7 @@ $("#bOff").onclick=()=>{setPressed($("#bOff"),$("#bOn"));map.setLayoutProperty("
 
 /* ---------- Backup / restore ---------- */
 $("#exportBtn").onclick=()=>{
-  const blob=new Blob([JSON.stringify({app:"tricities-property-map",version:2,saved:new Date().toISOString(),customers,sections:mySecs,lots:customLots,groups},null,1)],{type:"application/json"});
+  const blob=new Blob([JSON.stringify({app:"tricities-property-map",version:2,saved:new Date().toISOString(),customers,sections:mySecs,lots:customLots,groups,leads},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`customers-backup-${isoDay(Date.now())}.json`;document.body.appendChild(a);a.click();a.remove();
   LS.set("tcpm.lastBackup",Date.now());renderLastBackup();
   toast("Backup file downloaded");
@@ -1581,6 +1615,7 @@ $("#importFile").onchange=async e=>{
     if(Array.isArray(j.sections)){const names=new Set(mySecs.map(s=>s.n));j.sections.forEach(s=>{if(!names.has(s.n))mySecs.push(s);});LS.set("tcpm.sections",mySecs);}
     if(j.lots&&typeof j.lots==="object"){Object.assign(customLots,pick(customLots,j.lots));saveLots();renderLots();}
     if(j.groups&&typeof j.groups==="object"){Object.assign(groups,pick(groups,j.groups));saveGroups();}
+    if(j.leads&&typeof j.leads==="object"){Object.assign(leads,pick(leads,j.leads));saveLeads();renderLeadsMap();}
     const added=Object.keys(j.customers).length-both.length;
     persist();renderCustomers();renderList();toast(replace?`Restored ${Object.keys(j.customers).length} customers`:`Added ${added} missing customer${added===1?"":"s"}`);}
   catch(err){toast("That file isn't a customer backup from this map.");}
@@ -2070,13 +2105,159 @@ addEventListener("keydown",e=>{
 /* ---------- Shared customer list (Supabase) ---------- */
 // Project URL and publishable (anon) key. The key is meant to be public: the database's
 // security rules only let signed-in team members read or change records.
+/* ---------- Leads: houses knocked on or quoted (record kind "lead", needs supabase/portal-leads.sql to share) ---------- */
+const LEAD_ST={noanswer:{label:"No answer",color:"#8b95a1"},no:{label:"Not interested",color:"#e5484d"},maybe:{label:"Interested",color:"#e8a317"},
+  quoted:{label:"Quoted",color:"#8b5cf6"},won:{label:"Signed up",color:"#2fa868"},dnk:{label:"Do not knock",color:"#16202b"}};
+const LEAD_ORDER=["noanswer","no","maybe","quoted","won","dnk"];
+const leadSt=l=>LEAD_ST[l&&l.status]||LEAD_ST.noanswer;
+const leadPill=l=>{const s=leadSt(l);return `<span class="pill" style="background:${s.color}1f;color:${s.color==="#8b95a1"?"#5b6672":s.color}">${esc(s.label)}</span>`;};
+const wasQuoted=l=>l.status==="quoted"||l.status==="won"||(l.history||[]).some(h=>h.status==="quoted"||h.quote);
+function saveLeads(){LS.set("tcpm.leads",leads);syncChanged();}
+let showLeads=LS.get("tcpm.showLeads",true)!==false,leadF="all";
+function renderLeadsMap(){
+  if(!map.getSource("leads"))return;
+  const polys=[],pts=[];
+  if(showLeads)Object.entries(leads).forEach(([pid,l])=>{if(!l||!l.geom||customers[pid])return;
+    const color=leadSt(l).color;polys.push({type:"Feature",geometry:l.geom,properties:{pid,color}});
+    const[cx,cy]=centroid(l.geom);pts.push({type:"Feature",geometry:{type:"Point",coordinates:[cx,cy]},properties:{pid,color}});});
+  map.getSource("leads").setData({type:"FeatureCollection",features:polys});map.getSource("leadPts").setData({type:"FeatureCollection",features:pts});
+}
+function leadCardHtml(p){const l=leads[p.pid];
+  const hist=(l&&l.history||[]).slice(0,12);
+  return `<div class="svc" id="leadBox"><h4>Door knocking ${l?leadPill(l):""}</h4>
+    <div class="hint" style="margin-top:-6px">${l?`First marked ${esc(fmtDay(parseDay(l.added)))}${l.history&&l.history.length?` · ${l.history.length} contact${l.history.length>1?"s":""}`:""}. Tap how it went to log another visit.`:"Knocked or quoted this house? Tap how it went. It shows on the map and in Leads."}</div>
+    <div class="lstat" role="group" aria-label="How it went">${LEAD_ORDER.map(k=>`<button type="button" data-ls="${k}" style="color:${LEAD_ST[k].color}" aria-pressed="${!!(l&&l.status===k)}"><i class="ldot"></i><span style="color:var(--ink)">${LEAD_ST[k].label}</span></button>`).join("")}</div>
+    <div class="two"><div class="f"><label for="lQuote">Quote ($ per visit)</label><input id="lQuote" type="text" inputmode="decimal" value="${esc(l&&l.quote||"")}" placeholder="e.g. 85"></div>
+    <div class="f"><label for="lFollow">Follow up on</label><input id="lFollow" type="date" value="${esc(l&&l.follow||"")}"></div></div>
+    <div class="two"><div class="f"><label for="lName">Name</label><input id="lName" type="text" value="${esc(l&&l.name||"")}" placeholder="Who you talked to"></div>
+    <div class="f"><label for="lPhone">Phone</label><input id="lPhone" type="text" value="${esc(l&&l.phone||"")}" placeholder="(509) 555-0100"></div></div>
+    <div class="f"><label for="lNote">Note</label><textarea id="lNote" placeholder="e.g. Spiders in garage, wants a call after 5"></textarea></div>
+    <div class="btns">${l?`<button class="btn sec2" id="lSave" type="button">Save</button><button class="btn warn" id="lRm" type="button">Remove lead</button>`:""}</div>
+    ${hist.length?`<ul class="lhist">${hist.map(h=>`<li><span class="d">${esc(fmtDay(parseDay(h.date)))}</span><span><b style="color:${(LEAD_ST[h.status]||LEAD_ST.noanswer).color}">${esc((LEAD_ST[h.status]||{label:"Note"}).label)}</b>${h.quote?` · ${esc(money2(h.quote))}`:""}${h.by?` · ${esc(h.by)}`:""}${h.note?`<br>${esc(h.note)}`:""}</span></li>`).join("")}</ul>`:""}
+  </div>`;}
+function bindLeadCard(p,geom){const box=$("#leadBox");if(!box)return;const pid=p.pid;
+  const fields=()=>({quote:cleanMoney($("#lQuote").value),follow:$("#lFollow").value,name:$("#lName").value.trim(),phone:$("#lPhone").value.trim()});
+  const done=m=>{saveLeads();renderLeadsMap();if(view==="leads")renderLeads();renderCard(p,geom);toast(m);};
+  box.querySelectorAll("[data-ls]").forEach(b=>b.onclick=()=>{const k=b.dataset.ls,f=fields(),note=$("#lNote").value.trim();
+    if(k==="won"){signUpLead(p,geom,f,note);return;}
+    const l=leads[pid]||{added:isoDay(Date.now()),geom,info:p,history:[]};
+    const h={id:vid(),date:isoDay(Date.now()),status:k,by:me||""};if(note)h.note=note;if(k==="quoted"&&f.quote)h.quote=f.quote;
+    Object.assign(l,f,{status:k,updated:h.date,geom:l.geom||geom,info:l.info||p});if(k==="no"||k==="dnk")l.follow="";
+    l.history=[h,...(l.history||[])];leads[pid]=l;done(`Marked ${LEAD_ST[k].label.toLowerCase()}`);
+    if(k==="quoted"&&!f.quote)setTimeout(()=>{const q=$("#lQuote");q&&q.focus();},60);});
+  const sv=$("#lSave");if(sv)sv.onclick=()=>{const l=leads[pid];if(!l)return;const note=$("#lNote").value.trim();Object.assign(l,fields());
+    if(note)l.history=[{id:vid(),date:isoDay(Date.now()),status:"note",by:me||"",note},...(l.history||[])];done("Lead saved");};
+  const rm=$("#lRm");if(rm)rm.onclick=()=>{if(!rm.dataset.arm){rm.dataset.arm="1";rm.className="btn red";rm.textContent="Click again to remove";return;}
+    const old=leads[pid];delete leads[pid];done("Lead removed");toast("Lead removed",{label:"Undo",fn:()=>{leads[pid]=old;saveLeads();renderLeadsMap();if(view==="leads")renderLeads();if(selected===pid)select(pid);}});};
+}
+function signUpLead(p,geom,f,note){const pid=p.pid,l=leads[pid]||{added:isoDay(Date.now()),geom,info:p,history:[]};
+  Object.assign(l,f,{status:"won",updated:isoDay(Date.now()),geom:l.geom||geom,info:l.info||p});
+  l.history=[{id:vid(),date:l.updated,status:"won",by:me||"",...(note?{note}:{})},...(l.history||[])];leads[pid]=l;saveLeads();
+  addCustomer(pid);const c=customers[pid];if(!c)return;
+  const notes=(l.history||[]).filter(h=>h.note).reverse().map(h=>h.note).join(". ");
+  Object.assign(c,{name:l.name||c.name,phone:l.phone||c.phone,price:l.quote||c.price||"",notes:c.notes||notes,tech:c.tech||me||""});
+  persist();renderCustomers();renderLeadsMap();if(view==="leads")renderLeads();select(pid);toast("Signed up. They're a customer now.");}
+function leadNoteHtml(pid){const l=leads[pid];if(!l)return "";const first=(l.history||[]).slice(-1)[0];
+  return `<div class="svc" style="padding-top:0"><div class="hint">From door knocking: first marked ${esc(fmtDay(parseDay(l.added)))}${first&&first.by?" by "+esc(first.by):""}${l.quote?` · quoted ${esc(money2(l.quote))}`:""}.</div></div>`;}
+function leadRow(pid){const l=leads[pid],li=document.createElement("li");li.className="row"+(pid===selected?" sel":"");li.tabIndex=0;
+  const last=(l.history||[])[0];
+  li.innerHTML=`<span class="addr">${esc(titleCase(l.info&&l.info.address||"No address"))}</span>${leadPill(l)}
+    <span class="who">${esc(l.name||cityName(l))}${l.quote?" · "+esc(money2(l.quote)):""}${last&&last.by?" · "+esc(last.by):""}</span><span class="when">${esc(fmtDay(parseDay(l.updated||l.added)))}</span>
+    ${l.follow&&l.status!=="won"?`<span class="tags"><span class="tg${parseDay(l.follow)<=today()?" owe":" book"}">Follow up ${esc(fmtDayW(parseDay(l.follow)))}</span>${last&&last.note?`<span class="tg">${esc(last.note)}</span>`:""}</span>`:(last&&last.note?`<span class="tags"><span class="tg">${esc(last.note)}</span></span>`:"")}`;
+  const go=()=>{flyToPid(pid);select(pid);};li.onclick=e=>{if(e.target.closest("button,a"))return;go();};li.onkeydown=e=>{if(e.key==="Enter"&&e.target===li){e.preventDefault();go();}};return li;}
+function renderLeads(){const body=$("#leadBody");if(!body)return;body.replaceChildren();
+  const all=Object.entries(leads).filter(([,l])=>l&&l.info);
+  $("#leadCount").textContent=all.length?all.length:"";
+  const cnt=k=>all.filter(([,l])=>l.status===k).length;
+  const fbox=$("#leadFilters");const follows=all.filter(([,l])=>l.follow&&!["won","no","dnk"].includes(l.status));
+  fbox.innerHTML=[["all","All",all.length],["follow","Follow up",follows.length],...LEAD_ORDER.map(k=>[k,LEAD_ST[k].label,cnt(k)])].filter(([k,,n])=>k==="all"||n)
+    .map(([k,lab,n])=>`<button class="chip" type="button" data-lf="${k}" aria-pressed="${leadF===k}">${LEAD_ST[k]?`<i style="background:${LEAD_ST[k].color}"></i>`:""}${esc(lab)} <span class="n">${n}</span></button>`).join("")
+    +`<button class="chip" type="button" id="leadShow" aria-pressed="${showLeads}">Show on map</button>`;
+  fbox.querySelectorAll("[data-lf]").forEach(b=>b.onclick=()=>{leadF=b.dataset.lf;renderLeads();});
+  $("#leadShow").onclick=()=>{showLeads=!showLeads;LS.set("tcpm.showLeads",showLeads);renderLeadsMap();renderLeads();};
+  if(leadsOff&&syncOn()){const w=document.createElement("div");w.className="empty";w.style.borderColor="#f2b8b5";
+    w.innerHTML="<b>Leads are only saved on this device for now.</b> Run <b>supabase/portal-leads.sql</b> once in the Supabase SQL Editor so your team sees them too.";body.appendChild(w);}
+  if(!all.length){const e=document.createElement("div");e.className="empty";
+    e.innerHTML="No leads yet. Zoom in, tap a house you knocked on or quoted, and pick how it went (No answer, Interested, Quoted…). Then this panel shows which streets turn into customers.";body.appendChild(e);return;}
+  const knocked=all.filter(([,l])=>l.status!=="dnk"),quoted=knocked.filter(([,l])=>wasQuoted(l)).length,won=cnt("won");
+  const wk=isoDay(today()-6*DAY),thisWeek=knocked.filter(([,l])=>(l.history||[]).some(h=>h.date>=wk&&h.status!=="note")).length;
+  const st=document.createElement("div");st.className="stats";
+  st.innerHTML=`<div class="stat"><div class="k">Houses tried</div><div class="v">${knocked.length}</div></div>
+    <div class="stat"><div class="k">Tried this week</div><div class="v">${thisWeek}</div></div>
+    <div class="stat"><div class="k">Quoted</div><div class="v">${quoted}</div></div>
+    <div class="stat good"><div class="k">Signed up</div><div class="v">${won}${knocked.length?` <small style="font-size:13px;font-weight:700">${Math.round(won/knocked.length*100)}%</small>`:""}</div></div>`;
+  body.appendChild(st);
+  if(leadF==="all"){
+    // Streets: how many houses tried, quoted and signed, plus all customers on that street
+    const key=x=>(streetOf(x)||"Unknown street")+"|"+cityName(x);const S=new Map();
+    knocked.forEach(([pid,l])=>{const k=key(l);if(!S.has(k))S.set(k,{k,tried:0,quoted:0,won:0,cust:0,pids:[]});const r=S.get(k);r.tried++;if(wasQuoted(l))r.quoted++;if(l.status==="won")r.won++;r.pids.push(pid);});
+    Object.entries(customers).forEach(([pid,c])=>{const r=S.get(key(c));if(r){r.cust++;if(!r.pids.includes(pid))r.pids.push(pid);}});
+    const rows=[...S.values()].sort((a,b)=>b.won-a.won||(b.won/b.tried)-(a.won/a.tried)||b.tried-a.tried).slice(0,25);
+    const g=document.createElement("div");g.className="grp";g.textContent="Streets that turn into customers";body.appendChild(g);
+    const t=document.createElement("table");t.className="sttab";
+    t.innerHTML=`<thead><tr><th>Street</th><th title="Houses knocked or quoted">Tried</th><th>Quoted</th><th>Signed</th><th title="All your customers on this street">Cust.</th></tr></thead><tbody>${rows.map((r,i)=>{const[sn,cn]=r.k.split("|");const pct=Math.round(r.won/r.tried*100);
+      return `<tr data-st="${i}"><td><b>${esc(sn)}</b><br><small style="color:var(--ink-3)">${esc(cn)}</small></td><td>${r.tried}</td><td>${r.quoted}</td><td><span class="bar" style="width:${Math.max(2,pct*0.4)}px;${r.won?"":"background:#c9d2db"}"></span>${r.won}${r.won?` <small style="color:var(--ink-3)">${pct}%</small>`:""}</td><td>${r.cust}</td></tr>`;}).join("")}</tbody>`;
+    body.appendChild(t);
+    t.querySelectorAll("tr[data-st]").forEach(tr=>tr.onclick=()=>{const r=rows[+tr.dataset.st];const b=new maplibregl.LngLatBounds();
+      r.pids.forEach(pid=>{const f=featureFor(pid);if(!f)return;const[,,bb]=centroid(f.geometry);b.extend([bb[0],bb[1]]);b.extend([bb[2],bb[3]]);});
+      if(!b.isEmpty())map.fitBounds(b,{padding:fitPad(),maxZoom:17.5,duration:900});});
+    const hint=document.createElement("p");hint.className="hint";hint.style.fontSize="12.5px";hint.textContent="Signed = houses you marked Signed up. Cust. = every customer on that street, however they found you. Tap a street to see it on the map.";body.appendChild(hint);
+  }
+  let list=leadF==="all"?all:leadF==="follow"?follows:all.filter(([,l])=>l.status===leadF);
+  if(leadF==="follow"||leadF==="all"){
+    const due=follows.filter(([,l])=>parseDay(l.follow)<=addDays(today(),7)).sort((a,b)=>a[1].follow.localeCompare(b[1].follow));
+    if(leadF==="all"&&due.length){const g=document.createElement("div");g.className="grp";g.textContent=`Follow up this week · ${due.length}`;body.appendChild(g);
+      const ul=document.createElement("ul");ul.className="rows";due.forEach(([pid])=>ul.appendChild(followRow(pid)));body.appendChild(ul);}
+    if(leadF==="follow")list=[...list].sort((a,b)=>a[1].follow.localeCompare(b[1].follow));
+  }
+  if(leadF!=="follow")list=[...list].sort((a,b)=>String(b[1].updated||b[1].added).localeCompare(String(a[1].updated||a[1].added)));
+  const g=document.createElement("div");g.className="grp";g.textContent=leadF==="all"?"Latest":leadF==="follow"?"Follow up":LEAD_ST[leadF].label;body.appendChild(g);
+  const ul=document.createElement("ul");ul.className="rows";list.slice(0,200).forEach(([pid])=>ul.appendChild(leadF==="follow"?followRow(pid):leadRow(pid)));body.appendChild(ul);
+}
+function followRow(pid){const l=leads[pid],li=leadRow(pid);
+  if(l.phone){const a=document.createElement("span");a.className="act";
+    a.innerHTML=`<a class="btn sec2" style="text-decoration:none" href="${esc(smsHref(l.phone,""))}">Text</a><a class="btn sec2" style="text-decoration:none" href="tel:${esc(digits(l.phone))}">Call</a>`;li.appendChild(a);}
+  return li;}
+
+/* ---------- Customer page: a private link per customer (supabase/portal-leads.sql) ---------- */
+let portalReady;
+function newPortalCode(){const b=crypto.getRandomValues(new Uint8Array(18));return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+const portalUrl=code=>new URL("portal.html#t="+code,location.href.split("#")[0]).href;
+function portalText(c){const b=biz();
+  return `Hi ${firstName(c)}, this is ${b.name}. Here's your own customer page. It shows your next visit, past services and any balance${b.payLink?", and you can pay there":""}: ${portalUrl(c.portal)}`;}
+function portalHint(){if(!SUPA.url)return "";if(!syncOn())return "Sign in under Settings so this link can show their details.";
+  if(portalReady===false)return "Customer pages aren't switched on yet. Run supabase/portal-leads.sql once in the Supabase SQL Editor.";return "";}
+async function checkPortal(){if(portalReady!==undefined||!syncOn())return;
+  const{error}=await sb.rpc("portal_view",{t:"x".repeat(24)});
+  portalReady=!(error&&/PGRST202|42883|could not find|does not exist/i.test((error.code||"")+" "+(error.message||"")));
+  const h=$("#pHint");if(h){h.textContent=portalHint();h.hidden=!h.textContent;}}
+function portalHtml(pid){const c=customers[pid],hint=portalHint();
+  return `<div class="svc" style="padding-top:4px"><h4>Customer page</h4><div class="portalbox">${c.portal
+    ?`<span>Their private page is <b>on</b>. It shows their next visit, past services and balance${biz().payLink?", with your pay link":""}. Nothing else.</span>
+      <div class="btns"><button class="btn" id="pSend" type="button">Send them the link</button><button class="btn sec2" id="pCopy" type="button">Copy link</button><a class="btn sec2" id="pOpen" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(portalUrl(c.portal))}">Preview ↗</a></div>
+      <div><button class="lnk" id="pNew" type="button">Make a new link</button> · <button class="lnk" id="pOff" type="button" style="color:var(--s-over)">Turn off</button></div>`
+    :`<span>Give them a private page where they can see their next visit, past services and balance${biz().payLink?", and pay you":""}, without calling.</span>
+      <div class="btns"><button class="btn sec2" id="pMake" type="button">Create their page link</button></div>`}
+    <span class="hint" id="pHint" style="color:#8a5b00"${hint?"":" hidden"}>${esc(hint)}</span></div></div>`;}
+function bindPortal(p,geom,read){const pid=p.pid;checkPortal();
+  const send=()=>{const c=customers[pid];openMsg("Customer page link",titleCase(c.info.address||""),portalText(c),c,{subject:`Your ${biz().name} customer page`});};
+  const set=(code,m)=>{Object.assign(customers[pid],read());if(code)customers[pid].portal=code;else delete customers[pid].portal;persist();renderCard(p,geom);toast(m);};
+  const mk=$("#pMake");if(mk)mk.onclick=()=>{set(newPortalCode(),"Link created");send();};
+  const sd=$("#pSend");if(sd)sd.onclick=()=>{Object.assign(customers[pid],read());persist();send();};
+  const cp=$("#pCopy");if(cp)cp.onclick=async()=>{const u=portalUrl(customers[pid].portal);try{await navigator.clipboard.writeText(u);}catch(e){}toast("Link copied");};
+  const arm=(b,label,fn)=>{if(!b)return;const t0=b.textContent;b.onclick=()=>{if(!b.dataset.arm){b.dataset.arm="1";b.textContent=label;setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=t0;}},5000);return;}fn();};};
+  arm($("#pNew"),"Old link stops working. Tap again",()=>{set(newPortalCode(),"New link made. The old one no longer works.");send();});
+  arm($("#pOff"),"Tap again to turn off",()=>set(null,"Customer page turned off"));
+}
+
 const SUPA={url:"https://zmspejtzbicibffqpbjz.supabase.co",key:"sb_publishable_ILZQeDipwb9XcAxgXCa0sA_GTjjLXVm"};
-const KINDS={customer:()=>customers,lot:()=>customLots,group:()=>groups};
+const KINDS={customer:()=>customers,lot:()=>customLots,group:()=>groups,lead:()=>leads};
 // Stable JSON (sorted keys), so a record reads the same before and after the database stores it
 const canon=v=>v===undefined?undefined:JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
-const emptySnap=()=>({init:false,customer:{},lot:{},group:{}});
+const emptySnap=()=>({init:false,customer:{},lot:{},group:{},lead:{}});
 // snap = what the cloud held the last time this browser synced, so we can tell local edits from remote ones
 let snap=LS.get("tcpm.sync.snap",null)||emptySnap();
+if(!snap.lead)snap.lead={};
 let sb=null,sUser=null,sMember=false,sState="off",sMsg="",sChan=null,sTimer=null,sBusy=null,sQuiet=false,sLastFull=0,sDirty=new Set(),sDrawT=null;
 const saveSnap=()=>{if(!lsBad)LS.set("tcpm.sync.snap",snap);};
 function syncOn(){return!!(sb&&sUser&&sMember);}
@@ -2086,7 +2267,7 @@ function loadSupa(){return window.supabase?Promise.resolve(window.supabase):new 
   sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js";sc.onload=()=>res(window.supabase);sc.onerror=()=>rej(new Error("load"));document.head.appendChild(sc);});}
 // One sync at a time; a request made while one runs waits for it
 async function run(fn){while(sBusy)await sBusy.catch(()=>{});sBusy=fn().finally(()=>{sBusy=null;});return sBusy.catch(()=>{});}
-function quietSave(kinds){sQuiet=true;try{if(kinds.has("customer"))persist();if(kinds.has("lot"))saveLots();if(kinds.has("group"))saveGroups();}finally{sQuiet=false;}}
+function quietSave(kinds){sQuiet=true;try{if(kinds.has("customer"))persist();if(kinds.has("lot"))saveLots();if(kinds.has("group"))saveGroups();if(kinds.has("lead"))saveLeads();}finally{sQuiet=false;}}
 function failed(e){console.warn("sync",e);setSync("error",navigator.onLine?"Couldn't reach the shared list. Your changes are kept in this browser and will save when it reconnects.":"You're offline. Changes are kept in this browser and will save when you reconnect.");}
 
 async function syncInit(){
@@ -2124,7 +2305,7 @@ async function fetchAll(){
 async function fullSync(){
   setSync("saving");
   try{
-    const cloud={customer:{},lot:{},group:{}};
+    const cloud={customer:{},lot:{},group:{},lead:{}};
     (await fetchAll()).forEach(r=>{if(cloud[r.kind])cloud[r.kind][r.id]=r.data;});
     const touched=new Set(),up=[],del=[];
     Object.keys(KINDS).forEach(kind=>{
@@ -2151,9 +2332,16 @@ async function pushLocal(){
   setSync("saving");
   try{await write(up,del);saveSnap();setSync("ok");}catch(e){failed(e);}
 }
+// Leads need supabase/portal-leads.sql. Until it's run, they stay in this browser and everything else still syncs.
+let leadsOff=false;
 async function write(up,del){
+  if(leadsOff)up=up.filter(r=>r.kind!=="lead");
   for(let i=0;i<up.length;i+=200){const part=up.slice(i,i+200);
-    const{error}=await sb.from("records").upsert(part,{onConflict:"kind,id"});if(error)throw error;
+    let{error}=await sb.from("records").upsert(part,{onConflict:"kind,id"});
+    if(error&&part.some(r=>r.kind==="lead")&&/23514|check constraint|kind_check/i.test((error.code||"")+" "+(error.message||""))){
+      leadsOff=true;if(view==="leads")renderLeads();const rest=part.filter(r=>r.kind!=="lead");part.length=0;part.push(...rest);
+      if(rest.length)({error}=await sb.from("records").upsert(rest,{onConflict:"kind,id"}));else error=null;}
+    if(error)throw error;
     part.forEach(r=>{snap[r.kind][r.id]=canon(r.data);});}
   for(const kind of Object.keys(KINDS)){const ids=del.filter(d=>d[0]===kind).map(d=>d[1]);
     for(let i=0;i<ids.length;i+=200){const part=ids.slice(i,i+200);
@@ -2170,7 +2358,7 @@ function onRemote(p){
   saveSnap();quietSave(new Set([r.kind]));sDirty.add(id);redraw();
 }
 function redraw(){clearTimeout(sDrawT);sDrawT=setTimeout(()=>{
-  renderCustomers();renderLots();renderList();if(view==="groups")renderGroups();if(!$("#vSettings").contains(document.activeElement))renderBiz();if(view==="sched")renderSched();if(view==="pay")renderPay();if(view==="team")renderTeamSoon();
+  renderCustomers();renderLots();renderLeadsMap();renderList();if(view==="leads")renderLeads();if(view==="groups")renderGroups();if(!$("#vSettings").contains(document.activeElement))renderBiz();if(view==="sched")renderSched();if(view==="pay")renderPay();if(view==="team")renderTeamSoon();
   if(selected&&sDirty.has(selected)){
     if(!featureFor(selected))select(null);
     else if($("#prop").contains(document.activeElement))toast("A teammate just updated this customer. Reopen the card to see it.");
@@ -2205,7 +2393,7 @@ function renderSync(){
     if(syncOn()){await run(pushLocal);if(sState==="error"&&!confirm("Some changes haven't saved to the shared list yet. Sign out anyway and lose them?")){renderSync();return;}}
     sMember=false;await sb.auth.signOut();
     // The shared list stays in the cloud; this browser keeps no copy after signing out
-    Object.keys(customers).forEach(k=>delete customers[k]);Object.keys(customLots).forEach(k=>delete customLots[k]);Object.keys(groups).forEach(k=>delete groups[k]);
+    Object.keys(customers).forEach(k=>delete customers[k]);Object.keys(customLots).forEach(k=>delete customLots[k]);Object.keys(groups).forEach(k=>delete groups[k]);Object.keys(leads).forEach(k=>delete leads[k]);
     snap=emptySnap();saveSnap();quietSave(new Set(Object.keys(KINDS)));select(null);redraw();toast("Signed out");};
 }
 

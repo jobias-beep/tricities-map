@@ -1,7 +1,7 @@
 // Home-screen app helper. Keeps a copy of the map page and its libraries so the app
 // opens fast and still opens with a weak signal. Customer data (Supabase), map tiles
 // and property-line lookups always go to the network and are never stored here.
-const VERSION = "prestige-map-v3";
+const VERSION = "prestige-map-v4";
 const SHELL = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 const LIB_HOSTS = ["unpkg.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
@@ -23,6 +23,8 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
 
   // The map page itself: always try for the newest version first, fall back to the saved copy.
+  // Customer pages (portal.html) are never stored: always fresh from the network.
+  if (url.origin === location.origin && url.pathname.endsWith("/portal.html")) return;
   if (req.mode === "navigate" && url.origin === location.origin) {
     e.respondWith(
       fetch(req)
